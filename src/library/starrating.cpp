@@ -1,5 +1,7 @@
 #include "library/starrating.h"
 
+#include <QPainterPath>
+
 #include <QPainter>
 #include <QRect>
 
@@ -42,20 +44,41 @@ void StarRating::paint(QPainter* painter, const QRect& rect) const {
 
     // Center vertically inside the table cell, and also center horizontally
     // if the cell is wider than the minimum stars width.
-    int xOffset = std::max((rect.width() - sizeHint().width()) / 2, 0);
-    int yOffset = (rect.height() - PaintingScaleFactor) / 2;
+    // Shrink the stars to fit short rows (rekordbox uses ~15 pt rows).
+    const int scale = std::max(6, std::min(PaintingScaleFactor, rect.height() - 3));
+    int xOffset = std::max((rect.width() - scale * m_maxStarCount) / 2, 0);
+    int yOffset = (rect.height() - scale) / 2;
     painter->translate(rect.x() + xOffset, rect.y() + yOffset);
-    painter->scale(PaintingScaleFactor, PaintingScaleFactor);
+    painter->scale(scale, scale);
 
     // Determine number of stars that are possible to paint
-    int n = rect.width() / PaintingScaleFactor;
+    int n = rect.width() / scale;
 
+    // rekordbox style: filled stars for the rating, outlined stars for the rest.
+    const QBrush fillBrush = painter->brush();
+    QColor outlineColor = fillBrush.color();
+    outlineColor.setAlphaF(outlineColor.alphaF() * 0.7f);
+    QPen outlinePen(outlineColor);
+    outlinePen.setWidthF(0.07);
+    outlinePen.setJoinStyle(Qt::MiterJoin);
+    // The star polygon self-intersects; simplify to its outer contour so the
+    // outline matches rekordbox instead of showing the inner pentagon.
+    QPainterPath starOutline;
+    starOutline.addPolygon(m_starPolygon);
+    starOutline.setFillRule(Qt::WindingFill);
+    starOutline = starOutline.simplified();
     for (int i = 0; i < m_maxStarCount && i < n; ++i) {
         if (i < m_starCount) {
-            painter->drawPolygon(m_starPolygon, Qt::WindingFill);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(fillBrush);
         } else {
-            painter->drawPolygon(m_diamondPolygon, Qt::WindingFill);
+            painter->setPen(outlinePen);
+            painter->setBrush(Qt::NoBrush);
+            painter->drawPath(starOutline);
+            painter->translate(1.0, 0.0);
+            continue;
         }
+        painter->drawPolygon(m_starPolygon, Qt::WindingFill);
         painter->translate(1.0, 0.0);
     }
 }

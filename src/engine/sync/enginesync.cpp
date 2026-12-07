@@ -236,13 +236,22 @@ Syncable* EngineSync::pickLeader(Syncable* triggering_syncable, bool newStatus) 
             // and it's being turned off.
             && (m_pLeaderSyncable != triggering_syncable || newStatus) &&
             m_pLeaderSyncable->isPlaying() &&
+            m_pLeaderSyncable->isAudible() &&
+            m_pLeaderSyncable->getBaseBpm().isValid());
+    bool leaderIsPlayingInaudible = (m_pLeaderSyncable &&
+            (m_pLeaderSyncable != triggering_syncable || newStatus) &&
+            m_pLeaderSyncable->isPlaying() &&
+            !m_pLeaderSyncable->isAudible() &&
             m_pLeaderSyncable->getBaseBpm().isValid());
     Syncable* first_other_playing_deck = nullptr;
     Syncable* first_playing_deck = nullptr;
+    Syncable* first_other_playing_inaudible_deck = nullptr;
+    Syncable* first_playing_inaudible_deck = nullptr;
     Syncable* first_stopped_deck = nullptr;
 
     int stopped_deck_count = 0;
     int playing_deck_count = 0;
+    int playing_inaudible_count = 0;
 
     for (const auto& pSyncable : std::as_const(m_syncables)) {
         if (!pSyncable->getBaseBpm().isValid()) {
@@ -266,6 +275,17 @@ Syncable* EngineSync::pickLeader(Syncable* triggering_syncable, bool newStatus) 
                 first_other_playing_deck = pSyncable;
             }
             playing_deck_count++;
+        } else if (pSyncable->isPlaying()) {
+            // Rekordbox 7 Master handoff parity: a playing synced deck with its
+            // channel fader down (cueing in headphones) still takes Master over
+            // a paused/stopped deck when no audible deck is playing.
+            if (playing_inaudible_count == 0) {
+                first_playing_inaudible_deck = pSyncable;
+            }
+            if (!first_other_playing_inaudible_deck && pSyncable != triggering_syncable) {
+                first_other_playing_inaudible_deck = pSyncable;
+            }
+            playing_inaudible_count++;
         } else {
             if (stopped_deck_count == 0) {
                 first_stopped_deck = pSyncable;
@@ -292,6 +312,16 @@ Syncable* EngineSync::pickLeader(Syncable* triggering_syncable, bool newStatus) 
             }
         }
 
+        if (playing_inaudible_count == 1) {
+            return first_playing_inaudible_deck;
+        } else if (playing_inaudible_count > 1) {
+            if (leaderIsPlayingInaudible) {
+                return m_pLeaderSyncable;
+            } else {
+                return first_other_playing_inaudible_deck;
+            }
+        }
+
         if (stopped_deck_count >= 1) {
             return first_stopped_deck;
         }
@@ -302,6 +332,12 @@ Syncable* EngineSync::pickLeader(Syncable* triggering_syncable, bool newStatus) 
         if (playing_deck_count == 1) {
             return first_playing_deck;
         } else if (playing_deck_count > 1) {
+            return m_pInternalClock;
+        }
+
+        if (playing_inaudible_count == 1) {
+            return first_playing_inaudible_deck;
+        } else if (playing_inaudible_count > 1) {
             return m_pInternalClock;
         }
 

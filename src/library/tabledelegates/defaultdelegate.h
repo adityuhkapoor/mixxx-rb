@@ -3,6 +3,8 @@
 #include <QStyledItemDelegate>
 #include <QTableView>
 
+class WTrackTableView;
+
 class DefaultDelegate : public QStyledItemDelegate {
     Q_OBJECT
   public:
@@ -17,4 +19,7 @@ class DefaultDelegate : public QStyledItemDelegate {
     void setHighlightedTextColor(
             QStyleOptionViewItem& option,
             const QModelIndex& index) const;
+
+  private:
+    WTrackTableView* m_pTrackTableView;
 };

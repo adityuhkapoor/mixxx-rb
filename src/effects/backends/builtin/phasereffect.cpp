@@ -32,7 +32,7 @@ EffectManifestPointer PhaserEffect::getManifest() {
     period->setShortName(QObject::tr("Period"));
     period->setDescription(QObject::tr(
             "Period of the LFO (low frequency oscillator)\n"
-            "1/4 - 4 beats rounded to 1/2 beat if tempo is detected\n"
+            "1/4 - 4 beats rounded to 1/4 beat if tempo is detected\n"
             "1/4 - 4 seconds if no tempo is detected"));
     period->setValueScaler(EffectManifestParameter::ValueScaler::Linear);
     period->setUnitsHint(EffectManifestParameter::UnitsHint::Beats);
@@ -84,7 +84,7 @@ EffectManifestPointer PhaserEffect::getManifest() {
     triplet->setName(QObject::tr("Triplets"));
     triplet->setShortName(QObject::tr("Triplets"));
     triplet->setDescription(QObject::tr(
-            "Divide rounded 1/2 beats of the Period parameter by 3."));
+            "Divide rounded 1/4 beats of the Period parameter by 3."));
     triplet->setValueScaler(EffectManifestParameter::ValueScaler::Toggle);
     triplet->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
     triplet->setRange(0, 0, 1);
@@ -134,7 +134,7 @@ void PhaserEffect::processChannel(
     double periodSamples;
     if (groupFeatures.beat_length.has_value()) {
         // periodParameter is a number of beats
-        periodParameter = std::max(roundToFraction(periodParameter, 2.0), 1 / 4.0);
+        periodParameter = std::max(roundToFraction(periodParameter, 4.0), 1 / 4.0);
         if (m_pTripletParameter->toBool()) {
             periodParameter /= 3.0;
         }

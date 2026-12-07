@@ -74,7 +74,11 @@ void WaveformRendererFiltered::paintGL() {
 
     const int numVerticesPerLine = 6; // 2 triangles
 
-    int reserved[4];
+    int reserved[5];
+    // rekordbox overlap band (stacked mode only)
+    m_vertices[4].clear();
+    reserved[4] = m_bRgbStacked ? numVerticesPerLine * length : 0;
+    m_vertices[4].reserve(reserved[4]);
     // low, mid, high
     for (int bandIndex = 0; bandIndex < 3; bandIndex++) {
         m_vertices[bandIndex].clear();
@@ -124,13 +128,37 @@ void WaveformRendererFiltered::paintGL() {
         for (int bandIndex = 0; bandIndex < 3; bandIndex++) {
             max[bandIndex][0] *= bandGain[bandIndex];
             max[bandIndex][1] *= bandGain[bandIndex];
-
-            // lines are thin rectangles
-            m_vertices[bandIndex].addRectangle(
-                    fpos - 0.5f,
-                    halfBreadth - heightFactor * max[bandIndex][0],
-                    fpos + 0.5f,
-                    halfBreadth + heightFactor * max[bandIndex][1]);
+        }
+        if (m_bRgbStacked) {
+            // rekordbox 3-band layering (as reimplemented by Deep Symmetry's
+            // beat-link WaveformDetailComponent): blue where lows exceed mids,
+            // amber where mids exceed lows, brown over the low/mid overlap,
+            // white highs drawn last on top.
+            float h[5][2]{};
+            for (int chn = 0; chn < 2; chn++) {
+                const float low = max[0][chn];
+                const float mid = max[1][chn];
+                h[0][chn] = low > mid ? low : 0.f;
+                h[1][chn] = mid >= low ? mid : 0.f;
+                h[4][chn] = std::min(low, mid);
+                h[2][chn] = max[2][chn];
+            }
+            for (int bandIndex : {0, 1, 2, 4}) {
+                m_vertices[bandIndex].addRectangle(
+                        fpos - 0.5f,
+                        halfBreadth - heightFactor * h[bandIndex][0],
+                        fpos + 0.5f,
+                        halfBreadth + heightFactor * h[bandIndex][1]);
+            }
+        } else {
+            for (int bandIndex = 0; bandIndex < 3; bandIndex++) {
+                // lines are thin rectangles
+                m_vertices[bandIndex].addRectangle(
+                        fpos - 0.5f,
+                        halfBreadth - heightFactor * max[bandIndex][0],
+                        fpos + 0.5f,
+                        halfBreadth + heightFactor * max[bandIndex][1]);
+            }
         }
 
         xVisualFrame += visualIncrementPerPixel;
@@ -147,7 +175,9 @@ void WaveformRendererFiltered::paintGL() {
 
     m_shader.setUniformValue(matrixLocation, matrix);
 
-    QColor colors[4];
+    QColor colors[5];
+    // rekordbox low/mid overlap colour (beat-link ThreeBandLayer LOW_AND_MID).
+    colors[4] = QColor(169, 107, 39);
     if (m_bRgbStacked) {
         colors[0].setRgbF(static_cast<float>(m_rgbLowColor_r),
                 static_cast<float>(m_rgbLowColor_g),
@@ -174,9 +204,12 @@ void WaveformRendererFiltered::paintGL() {
             static_cast<float>(m_axesColor_b),
             static_cast<float>(m_axesColor_a));
 
-    // 3 bands + 1 extra for the horizontal line
-
-    for (int i = 0; i < 4; i++) {
+    // 3 bands + 1 extra for the horizontal line (+ overlap band when stacked).
+    // Draw order: axis, low, mid, overlap, high so highs end up on top.
+    for (int i : {3, 0, 1, 4, 2}) {
+        if (m_vertices[i].size() == 0) {
+            continue;
+        }
         DEBUG_ASSERT(reserved[i] == m_vertices[i].size());
         m_shader.setUniformValue(colorLocation, colors[i]);
         m_shader.setAttributeArray(

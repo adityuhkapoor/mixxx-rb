@@ -7,10 +7,11 @@
 class EqualizerUtil {
   public:
     // Creates common EQ parameters like low/mid/high gain and kill buttons.
-    static void createCommonParameters(EffectManifest* pManifest, bool linear) {
+    static void createCommonParameters(
+            EffectManifest* pManifest, bool linear, double maxGain = 4.0) {
         EffectManifestParameter::ValueScaler valueScaler =
                 EffectManifestParameter::ValueScaler::Logarithmic;
-        double maximum = 4.0;
+        double maximum = maxGain;
         if (linear) {
             valueScaler = EffectManifestParameter::ValueScaler::Linear;
             maximum = 2.0;

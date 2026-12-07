@@ -1,0 +1,54 @@
+<skin>
+  <manifest>
+    <title>Rekordbox7</title>
+    <author>Mixxx RB</author>
+    <version>1.1</version>
+    <description>Pioneer Rekordbox 7 horizontal and vertical performance layouts</description>
+    <attributes>
+      <attribute config_key="[App],num_decks" persist="true">2</attribute>
+      <attribute config_key="[App],num_samplers" persist="true">8</attribute>
+      <attribute config_key="[Skin],rb_ui_layout" persist="true">0</attribute>
+      <attribute config_key="[Skin],rb_show_beatfx" persist="true">0</attribute>
+      <attribute config_key="[Skin],show_mixer" persist="true">0</attribute>
+      <attribute config_key="[Skin],show_maximized_library" persist="true">0</attribute>
+      <attribute config_key="[Skin],show_settings" persist="true">0</attribute>
+      <attribute config_key="[Skin],rb_pad_mode1" persist="true">0</attribute>
+      <attribute config_key="[Skin],rb_pad_mode2" persist="true">0</attribute>
+    </attributes>
+  </manifest>
+  <Style src="skin:style.qss" />
+  <MinimumSize>1180,700</MinimumSize>
+  <Layout>vertical</Layout>
+  <Children>
+    <Template src="skin:toolbar.xml" />
+    <Template src="skin:beatfx_strip.xml" />
+    <WidgetGroup>
+      <ObjectName>Performance</ObjectName>
+      <Layout>vertical</Layout>
+      <SizePolicy>me,f</SizePolicy>
+      <Connection>
+        <ConfigKey>[Skin],show_maximized_library</ConfigKey>
+        <Transform>
+          <Not />
+        </Transform>
+        <BindProperty>visible</BindProperty>
+      </Connection>
+      <Children>
+        <WidgetStack currentpage="[Skin],rb_ui_layout" persist="true">
+          <SizePolicy>me,f</SizePolicy>
+          <Children>
+            <Template src="skin:horizontal.xml" />
+            <Template src="skin:vertical.xml" />
+          </Children>
+        </WidgetStack>
+      </Children>
+    </WidgetGroup>
+    <WidgetGroup>
+      <ObjectName>Divider</ObjectName>
+      <Layout>horizontal</Layout>
+      <Size>1me,2f</Size>
+      <Children />
+    </WidgetGroup>
+    <Template src="skin:library.xml" />
+  </Children>
+</skin>

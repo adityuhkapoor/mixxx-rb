@@ -119,6 +119,7 @@ BpmControl::BpmControl(const QString& group,
             Qt::DirectConnection);
 
     m_pBeatsHalve = std::make_unique<ControlPushButton>(ConfigKey(group, "beats_set_halve"), false);
+    m_pBeatsHalve->addAlias(ConfigKey(group, QStringLiteral("bpm_halve")));
     connect(m_pBeatsHalve.get(),
             &ControlObject::valueChanged,
             this,
@@ -169,6 +170,7 @@ BpmControl::BpmControl(const QString& group,
             });
     m_pBeatsDouble = std::make_unique<ControlPushButton>(
             ConfigKey(group, "beats_set_double"), false);
+    m_pBeatsDouble->addAlias(ConfigKey(group, QStringLiteral("bpm_double")));
     connect(m_pBeatsDouble.get(),
             &ControlObject::valueChanged,
             this,
@@ -274,9 +276,14 @@ void BpmControl::adjustBeatsBpm(double deltaBpm) {
         return;
     }
 
-    const mixxx::Bpm bpm = pBeats->getBpmInRange(
+    mixxx::Bpm bpm = pBeats->getBpmInRange(
             mixxx::audio::kStartFramePos, frameInfo().trackEndPosition);
-    // FIXME: calling bpm.value() without checking bpm.isValid()
+    if (!bpm.isValid() && pBeats->hasConstantTempo()) {
+        bpm = pBeats->getBpmAroundPosition(frameInfo().currentPosition, 1);
+    }
+    if (!bpm.isValid()) {
+        return;
+    }
     const auto centerBpm = mixxx::Bpm(math_max(kBpmAdjustMin, bpm.value() + deltaBpm));
     mixxx::Bpm adjustedBpm = BeatUtils::roundBpmWithinRange(
             centerBpm - kBpmAdjustStep / 2, centerBpm, centerBpm + kBpmAdjustStep / 2);
@@ -1167,6 +1174,27 @@ void BpmControl::slotBeatsTranslate(double v) {
     const mixxx::BeatsPointer pBeats = pTrack->getBeats();
     if (pBeats) {
         const auto currentPosition = frameInfo().currentPosition.toLowerFrameBoundary();
+        if (pBeats->hasConstantTempo() && currentPosition.isValid()) {
+            // Rekordbox 7 parity: "Set the first beat of the bar to the current
+            // position" re-anchors Beat 1 (downbeat 0) directly at currentPosition
+            // while preserving exact beat spacing and undo history.
+            mixxx::Bpm bpm = pBeats->getBpmAroundPosition(currentPosition, 1);
+            if (!bpm.isValid()) {
+                bpm = pBeats->getBpmInRange(
+                        mixxx::audio::kStartFramePos, frameInfo().trackEndPosition);
+            }
+            if (bpm.isValid()) {
+                const auto reanchoredBeats = mixxx::Beats::fromConstTempo(
+                        pBeats->getSampleRate(),
+                        currentPosition,
+                        bpm,
+                        pBeats->getSubVersion());
+                if (reanchoredBeats) {
+                    pTrack->trySetBeats(reanchoredBeats);
+                    return;
+                }
+            }
+        }
         const auto closestBeat = pBeats->findClosestBeat(currentPosition);
         const mixxx::audio::FrameDiff_t frameOffset = currentPosition - closestBeat;
         const auto translatedBeats = pBeats->tryTranslate(frameOffset);

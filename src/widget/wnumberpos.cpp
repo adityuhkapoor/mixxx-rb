@@ -4,7 +4,21 @@
 
 #include "control/controlproxy.h"
 #include "moc_wnumberpos.cpp"
+#include "skin/legacy/skincontext.h"
 #include "util/duration.h"
+
+namespace {
+QString formatRekordbox(double seconds) {
+    // rekordbox shows MM:SS.d with a truncated tenth, e.g. 04:59.1
+    const qint64 tenths = static_cast<qint64>(seconds * 10.0);
+    const qint64 minutes = tenths / 600;
+    const qint64 secs = (tenths / 10) % 60;
+    return QStringLiteral("%1:%2.%3")
+            .arg(minutes, 2, 10, QLatin1Char('0'))
+            .arg(secs, 2, 10, QLatin1Char('0'))
+            .arg(tenths % 10);
+}
+} // namespace
 
 WNumberPos::WNumberPos(const QString& group, QWidget* parent)
         : WNumber(parent),
@@ -30,7 +44,31 @@ WNumberPos::WNumberPos(const QString& group, QWidget* parent)
     slotSetTimeFormat(m_pTimeFormat->get());
 }
 
+void WNumberPos::setup(const QDomNode& node, const SkinContext& context) {
+    WNumber::setup(node, context);
+    QString mode;
+    if (context.hasNodeSelectString(node, QStringLiteral("DisplayMode"), &mode)) {
+        mode = mode.trimmed().toLower();
+        if (mode == QLatin1String("elapsed")) {
+            m_displayMode = TrackTime::DisplayMode::ELAPSED;
+            m_bFixedMode = true;
+        } else if (mode == QLatin1String("remaining")) {
+            m_displayMode = TrackTime::DisplayMode::REMAINING;
+            m_bFixedMode = true;
+        }
+    }
+    QString style;
+    if (context.hasNodeSelectString(node, QStringLiteral("TimeStyle"), &style)) {
+        m_bRekordboxStyle = style.trimmed().toLower() == QLatin1String("rekordbox");
+    }
+    slotSetTimeElapsed(m_dOldTimeElapsed);
+}
+
 void WNumberPos::mousePressEvent(QMouseEvent* pEvent) {
+    if (m_bFixedMode) {
+        WNumber::mousePressEvent(pEvent);
+        return;
+    }
     bool leftClick = pEvent->buttons() & Qt::LeftButton;
 
     if (leftClick) {
@@ -77,6 +115,16 @@ void WNumberPos::slotSetTimeElapsed(double dTimeElapsed) {
         precision = mixxx::Duration::Precision::SECONDS;
     }
 
+    if (m_bRekordboxStyle) {
+        if (m_displayMode == TrackTime::DisplayMode::REMAINING) {
+            setText(QLatin1String("-") % formatRekordbox(qMax(0.0, dTimeRemaining)));
+        } else {
+            setText(formatRekordbox(qMax(0.0, dTimeElapsed)));
+        }
+        m_dOldTimeElapsed = dTimeElapsed;
+        return;
+    }
+
     if (m_displayMode == TrackTime::DisplayMode::ELAPSED) {
         if (dTimeElapsed >= 0.0) {
             setText(timeFormat(dTimeElapsed, precision));
@@ -109,6 +157,9 @@ void WNumberPos::slotTimeRemainingUpdated(double dTimeRemaining) {
 }
 
 void WNumberPos::slotSetDisplayMode(double remain) {
+    if (m_bFixedMode) {
+        return;
+    }
     if (remain == 1.0) {
         m_displayMode = TrackTime::DisplayMode::REMAINING;
     } else if (remain == 2.0) {

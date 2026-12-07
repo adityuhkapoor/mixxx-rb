@@ -18,8 +18,9 @@
 
 namespace {
 
-// The texture will contain 12 characters: 10 digits, colon and dot
-constexpr int NUM_CHARS = 12;
+// The texture contains 10 digits, colon, dot and "-Bars" (rekordbox-style
+// bars-until-cue readout).
+constexpr int NUM_CHARS = 17;
 
 // space around chars for blurred dark outline
 constexpr int OUTLINE_SIZE = 4;
@@ -27,7 +28,7 @@ constexpr int OUTLINE_SIZE = 4;
 constexpr int OUTLINE_ALPHA = 224;
 
 constexpr char indexToChar(int index) {
-    constexpr char str[] = "0123456789:.";
+    constexpr char str[] = "0123456789:.-Bars";
     return str[index];
 }
 constexpr int charToIndex(QChar ch) {
@@ -40,6 +41,20 @@ constexpr int charToIndex(QChar ch) {
     }
     if (ch == '.') {
         return 11;
+    }
+    switch (ch.toLatin1()) {
+    case '-':
+        return 12;
+    case 'B':
+        return 13;
+    case 'a':
+        return 14;
+    case 'r':
+        return 15;
+    case 's':
+        return 16;
+    default:
+        break;
     }
     DEBUG_ASSERT(false);
     return 11; // fallback to dot
@@ -184,8 +199,8 @@ void allshader::DigitsRenderer::updateTexture(
         painter.setRenderHint(QPainter::Antialiasing);
 
         painter.setFont(font);
-        painter.setPen(Qt::white);
-        painter.setBrush(Qt::white);
+        painter.setPen(QColor(0x3d, 0x8a, 0xe8)); // rekordbox blue "Bars" readout
+        painter.setBrush(QColor(0x3d, 0x8a, 0xe8));
 
         qreal x = 0;
         QPainterPath path;

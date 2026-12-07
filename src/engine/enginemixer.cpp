@@ -7,6 +7,8 @@
 #include "effects/effectsmanager.h"
 #include "engine/channelmixer.h"
 #include "engine/channels/enginechannel.h"
+#include "engine/controls/aiautomixplancontrol.h"
+#include "engine/controls/aidecklinkcontrol.h"
 #include "engine/effects/engineeffectsmanager.h"
 #include "engine/enginebuffer.h"
 #include "engine/enginedelay.h"
@@ -167,6 +169,9 @@ EngineMixer::EngineMixer(
     m_pEngineSideChain =
             bEnableSidechain ? new EngineSideChain(pConfig, m_sidechainMix.data()) : nullptr;
 
+    // Live Option A TransitionPlan v1 executor (controls bound lazily once decks exist)
+    m_pAiAutomixPlanControl = std::make_unique<AiAutomixPlanControl>(this);
+
     // X-Fader Setup
     m_pXFaderMode = new ControlPushButton(
             ConfigKey(EngineXfader::kXfaderConfigKey, "xFaderMode"));
@@ -283,6 +288,30 @@ void EngineMixer::processChannels(int iBufferSize) {
 
     // ScopedTimer timer(u"EngineMixer::processChannels");
     EngineChannel* pLeaderChannel = m_pEngineSync->getLeaderChannel();
+    // If an AI Co-Pilot deck link is active, ensure its leader deck processes first
+    // so the follower locks to this exact callback's start frame.
+    EngineChannel* pAiLeaderChannel = nullptr;
+    for (int i = 0; i < m_channels.size(); ++i) {
+        EngineChannel* pCh = m_channels[i]->m_pChannel;
+        EngineBuffer* pBuf = pCh ? pCh->getEngineBuffer() : nullptr;
+        AiDeckLinkControl* pLink = pBuf ? pBuf->getAiDeckLinkControl() : nullptr;
+        if (pLink && pLink->isLinkActive()) {
+            const int leaderNum = pLink->leaderDeckNumber();
+            if (leaderNum >= 1 && leaderNum <= 3) {
+                static const QString kDeckGroups[4] = {
+                        QString(),
+                        QStringLiteral("[Channel1]"),
+                        QStringLiteral("[Channel2]"),
+                        QStringLiteral("[Channel3]"),
+                };
+                pAiLeaderChannel = getChannel(kDeckGroups[leaderNum]);
+                break;
+            }
+        }
+    }
+    if (pAiLeaderChannel != nullptr) {
+        pLeaderChannel = pAiLeaderChannel;
+    }
     // Reserve the first place for the main channel which
     // should be processed first
     m_activeChannels.append(NULL);
@@ -420,6 +449,11 @@ void EngineMixer::process(const int iBufferSize) {
 
     if (m_pEngineEffectsManager) {
         m_pEngineEffectsManager->onCallbackStart();
+    }
+
+    // Advance live AI transition plan automation & beat-locked sync starts before channels process
+    if (m_pAiAutomixPlanControl) {
+        m_pAiAutomixPlanControl->processAudioCallback(iFrames, m_sampleRate);
     }
 
     // Prepare all channels for output

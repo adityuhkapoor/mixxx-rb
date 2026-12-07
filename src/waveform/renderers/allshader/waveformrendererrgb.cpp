@@ -76,6 +76,15 @@ void WaveformRendererRGB::paintGL() {
     float allGain(1.0), lowGain(1.0), midGain(1.0), highGain(1.0);
     // applyCompensation = false, as we scale to match filtered.all
     getGains(&allGain, false, &lowGain, &midGain, &highGain);
+    // RB: rekordbox-style fixed height. Ignore the deck gain (trim knob +
+    // ReplayGain), so the waveform size depends only on the track's real
+    // loudness and the visual gain preference.
+    {
+        const float deckGain = static_cast<float>(m_waveformRenderer->getGain(false));
+        if (deckGain > 0.f) {
+            allGain /= deckGain;
+        }
+    }
 
     const float breadth = static_cast<float>(m_waveformRenderer->getBreadth()) * devicePixelRatio;
     const float halfBreadth = breadth / 2.0f;
@@ -196,10 +205,13 @@ void WaveformRendererRGB::paintGL() {
         }
 
         // Lines are thin rectangles
+        // RB: clamp so peaks never draw past the lane edges.
+        const float hTop = std::min(heightFactor * maxAllChn[0], halfBreadth);
+        const float hBot = std::min(heightFactor * maxAllChn[1], halfBreadth);
         m_vertices.addRectangle(fpos - 0.5f,
-                halfBreadth - heightFactor * maxAllChn[0],
+                halfBreadth - hTop,
                 fpos + 0.5f,
-                m_isSlipRenderer ? halfBreadth : halfBreadth + heightFactor * maxAllChn[1]);
+                m_isSlipRenderer ? halfBreadth : halfBreadth + hBot);
         m_colors.addForRectangle(red, green, blue);
 
         xVisualFrame += visualIncrementPerPixel;

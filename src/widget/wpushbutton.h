@@ -46,6 +46,9 @@ class WPushButton : public WWidget {
     int readDisplayValue() const {
         double value = getControlParameterDisplay();
         if (!util_isnan(value) && m_iNoStates > 0) {
+            if (m_setValue >= 0) {
+                return static_cast<int>(value) == m_setValue ? 1 : 0;
+            }
             return static_cast<int>(value) % m_iNoStates;
         }
         return 0;
@@ -100,6 +103,7 @@ class WPushButton : public WWidget {
 
     // Array of associated pixmaps
     int m_iNoStates;
+    int m_setValue = -1;
     Qt::TextElideMode m_elideMode;
     QVector<QString> m_text;
     QVector<PaintablePointer> m_pressedPixmaps;

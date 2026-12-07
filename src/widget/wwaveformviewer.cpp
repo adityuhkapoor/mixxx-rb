@@ -48,6 +48,9 @@ WWaveformViewer::~WWaveformViewer() {
 }
 
 void WWaveformViewer::setup(const QDomNode& node, const SkinContext& context) {
+    bool markerOk = false;
+    const double marker = context.selectString(node, "PlayMarkerPosition").toDouble(&markerOk);
+    m_skinPlayMarkerPosition = markerOk ? qBound(0.05, marker, 0.95) : -1.0;
     if (m_waveformWidget) {
         m_waveformWidget->setup(node, context);
         m_dimBrightThreshold = m_waveformWidget->getDimBrightThreshold();
@@ -62,6 +65,12 @@ void WWaveformViewer::resizeEvent(QResizeEvent* event) {
         // note of the derived waveform widgets which are also
         // a QWidget, though that will be called directly.
         m_waveformWidget->resize(width(), height());
+    }
+    if (m_pDropBorderOverlay) {
+        m_pDropBorderOverlay->setGeometry(rect());
+        if (m_pDropBorderOverlay->isVisible()) {
+            m_pDropBorderOverlay->raise();
+        }
     }
 }
 
@@ -202,11 +211,37 @@ void WWaveformViewer::wheelEvent(QWheelEvent* event) {
     }
 }
 
+void WWaveformViewer::setDropBorderVisible(bool visible) {
+    if (!m_pDropBorderOverlay) {
+        m_pDropBorderOverlay = new QWidget(this);
+        m_pDropBorderOverlay->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        m_pDropBorderOverlay->setAttribute(Qt::WA_NoSystemBackground, true);
+        m_pDropBorderOverlay->setStyleSheet(
+                QStringLiteral("background: transparent; border: 1px solid #FFFFFF;"));
+        m_pDropBorderOverlay->hide();
+    }
+    m_pDropBorderOverlay->setGeometry(rect());
+    if (visible) {
+        m_pDropBorderOverlay->raise();
+        m_pDropBorderOverlay->show();
+    } else {
+        m_pDropBorderOverlay->hide();
+    }
+}
+
 void WWaveformViewer::dragEnterEvent(QDragEnterEvent* pEvent) {
     DragAndDropHelper::handleTrackDragEnterEvent(pEvent, m_group, m_pConfig);
+    setDropBorderVisible(pEvent->isAccepted());
+}
+
+void WWaveformViewer::dragLeaveEvent(QDragLeaveEvent* pEvent) {
+    setDropBorderVisible(false);
+    DragAndDropHelper::handleTrackDragLeaveEvent(m_group);
+    WWidget::dragLeaveEvent(pEvent);
 }
 
 void WWaveformViewer::dropEvent(QDropEvent* pEvent) {
+    setDropBorderVisible(false);
     DragAndDropHelper::handleTrackDropEvent(pEvent, *this, m_group, m_pConfig);
 }
 
@@ -268,7 +303,8 @@ void WWaveformViewer::setDisplayBeatGridAlpha(int alpha) {
 
 void WWaveformViewer::setPlayMarkerPosition(double position) {
     if (m_waveformWidget) {
-        m_waveformWidget->setPlayMarkerPosition(position);
+        m_waveformWidget->setPlayMarkerPosition(
+                m_skinPlayMarkerPosition >= 0 ? m_skinPlayMarkerPosition : position);
     }
 }
 

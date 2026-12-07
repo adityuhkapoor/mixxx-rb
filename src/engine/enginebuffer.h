@@ -38,6 +38,7 @@ class VinylControlControl;
 class LoopingControl;
 class ClockControl;
 class CueControl;
+class AiDeckLinkControl;
 class ReadAheadManager;
 class ControlObject;
 class ControlProxy;
@@ -146,6 +147,15 @@ class EngineBuffer : public EngineObject {
     void ejectTrack();
 
     mixxx::audio::FramePos getExactPlayPos() const;
+    mixxx::audio::FramePos getCallbackStartPlayPos() const {
+        return m_callbackStartPlayPos;
+    }
+    mixxx::audio::SampleRate getTrackSampleRate() const {
+        return m_trackSampleRateOld;
+    }
+    AiDeckLinkControl* getAiDeckLinkControl() const {
+        return m_pAiDeckLinkControl;
+    }
     double getVisualPlayPos() const;
     mixxx::audio::FramePos getTrackEndPosition() const;
     void setTrackEndPosition(mixxx::audio::FramePos position);
@@ -371,6 +381,8 @@ class EngineBuffer : public EngineObject {
 
     // Copy of file sample rate
     mixxx::audio::SampleRate m_trackSampleRateOld;
+    mixxx::audio::FramePos m_callbackStartPlayPos = mixxx::audio::kInvalidFramePos;
+    AiDeckLinkControl* m_pAiDeckLinkControl = nullptr;
 
     // Mutex controlling whether the process function is in pause mode. This happens
     // during seek and loading of a new track

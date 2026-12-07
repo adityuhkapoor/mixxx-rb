@@ -120,6 +120,18 @@ PortMidiEnumerator::~PortMidiEnumerator() {
     }
 }
 
+void PortMidiEnumerator::reinitialize() {
+    qDebug() << "Reinitialising PortMidi";
+    PmError err = Pm_Terminate();
+    if (err != pmNoError) {
+        qWarning() << "PortMidi terminate error:" << Pm_GetErrorText(err);
+    }
+    err = Pm_Initialize();
+    if (err != pmNoError) {
+        qWarning() << "PortMidi initialize error:" << Pm_GetErrorText(err);
+    }
+}
+
 bool shouldLinkInputToOutput(const QString& input_name,
         const QString& output_name) {
     // Early exit.

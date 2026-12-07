@@ -264,6 +264,10 @@ DlgPreferences::DlgPreferences(
 }
 
 DlgPreferences::~DlgPreferences() {
+    if (m_visibleCounted) {
+        m_visibleCounted = false;
+        s_visibleCount.fetch_sub(1, std::memory_order_release);
+    }
     // store last geometry in mixxx.cfg
     if (m_geometry.size() == 4) {
         m_pConfig->set(ConfigKey("[Preferences]", "geometry"),
@@ -320,12 +324,26 @@ bool DlgPreferences::eventFilter(QObject* o, QEvent* e) {
     return QWidget::eventFilter(o, e);
 }
 
+bool DlgPreferences::isAnyDialogVisible() {
+    return s_visibleCount.load(std::memory_order_acquire) > 0;
+}
+
 void DlgPreferences::onHide() {
-    // Notify children that we are about to hide.
+    // Notify children first: DlgPrefControllers destroys its Controller
+    // pointers here. Keep the visible count elevated until they are gone so
+    // the controller thread cannot start a rescan concurrently.
     emit closeDlg();
+    if (m_visibleCounted) {
+        m_visibleCounted = false;
+        s_visibleCount.fetch_sub(1, std::memory_order_release);
+    }
 }
 
 void DlgPreferences::onShow() {
+    if (!m_visibleCounted) {
+        m_visibleCounted = true;
+        s_visibleCount.fetch_add(1, std::memory_order_release);
+    }
     // init m_geometry
     if (m_geometry.length() < 4) {
         // load default values (optimum size)
@@ -511,6 +529,14 @@ DlgPreferencePage* DlgPreferences::currentPage() {
 
 void DlgPreferences::removePageWidget(DlgPreferencePage* pWidget) {
     pagesWidget->removeWidget(pWidget->parentWidget()->parentWidget());
+    // DlgPrefControllers recreates its controller pages on every show/hide and
+    // on devicesChanged. Drop the stale entries as well, otherwise
+    // pendingConfigValidOnAllPages() would dereference destroyed pages.
+    for (qsizetype i = m_allPages.size(); i-- > 0;) {
+        if (m_allPages.at(i).pDlg == pWidget) {
+            m_allPages.removeAt(i);
+        }
+    }
 }
 
 void DlgPreferences::expandTreeItem(QTreeWidgetItem* pItem) {

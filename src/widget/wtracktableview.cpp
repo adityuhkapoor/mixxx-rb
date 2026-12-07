@@ -2,9 +2,12 @@
 
 #include <QDrag>
 #include <QModelIndex>
+#include <QPainter>
+#include <QPainterPath>
 #include <QScrollBar>
 #include <QShortcut>
 #include <QUrl>
+#include <algorithm>
 
 #include "control/controlobject.h"
 #include "library/dao/trackschema.h"
@@ -54,7 +57,10 @@ WTrackTableView::WTrackTableView(QWidget* pParent,
           m_trackMissingColor(QColor(kDefaultTrackMissingColor)),
           m_sorting(false),
           m_selectionChangedSinceLastGuiTick(true),
-          m_loadCachedOnly(false) {
+          m_loadCachedOnly(false),
+          m_activeDeckKey(mixxx::track::io::key::INVALID),
+          m_keyColumn(-1),
+          m_dragTargetLineY(-1) {
     // Connect slots and signals to make the world go 'round.
     connect(this, &WTrackTableView::doubleClicked, this, &WTrackTableView::slotMouseDoubleClicked);
 
@@ -69,6 +75,28 @@ WTrackTableView::WTrackTableView(QWidget* pParent,
     m_pSortColumn->connectValueChanged(this, &WTrackTableView::applySortingIfVisible);
     m_pSortOrder = new ControlProxy("[Library]", "sort_order", this);
     m_pSortOrder->connectValueChanged(this, &WTrackTableView::applySortingIfVisible);
+
+    m_pDeck1Play = new ControlProxy(QStringLiteral("[Channel1]"), QStringLiteral("play"), this);
+    m_pDeck1Play->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+    m_pDeck1Key = new ControlProxy(QStringLiteral("[Channel1]"), QStringLiteral("key"), this);
+    m_pDeck1Key->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+    m_pDeck1Leader = new ControlProxy(QStringLiteral("[Channel1]"), QStringLiteral("sync_leader"), this);
+    m_pDeck1Leader->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+    m_pDeck1Volume = new ControlProxy(QStringLiteral("[Channel1]"), QStringLiteral("volume"), this);
+    m_pDeck1Volume->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+
+    m_pDeck2Play = new ControlProxy(QStringLiteral("[Channel2]"), QStringLiteral("play"), this);
+    m_pDeck2Play->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+    m_pDeck2Key = new ControlProxy(QStringLiteral("[Channel2]"), QStringLiteral("key"), this);
+    m_pDeck2Key->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+    m_pDeck2Leader = new ControlProxy(QStringLiteral("[Channel2]"), QStringLiteral("sync_leader"), this);
+    m_pDeck2Leader->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+    m_pDeck2Volume = new ControlProxy(QStringLiteral("[Channel2]"), QStringLiteral("volume"), this);
+    m_pDeck2Volume->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+
+    m_pCrossfader = new ControlProxy(QStringLiteral("[Master]"), QStringLiteral("crossfader"), this);
+    m_pCrossfader->connectValueChanged(this, &WTrackTableView::slotActiveDeckKeyChanged);
+    slotActiveDeckKeyChanged();
 
     connect(this,
             &WTrackTableView::scrollValueChanged,
@@ -198,6 +226,8 @@ void WTrackTableView::loadTrackModel(QAbstractItemModel* pNewModel, bool restore
     }
 
     m_sorting = pNewTrackModel->hasCapabilities(TrackModel::Capability::Sorting);
+    m_keyColumn = pNewTrackModel->columnIndexFromSortColumnId(TrackModel::SortColumnId::Key);
+    clearDragTargetLine();
 
     // If the model has not changed there's no need to exchange the headers
     // which would cause a small GUI freeze
@@ -351,7 +381,8 @@ void WTrackTableView::loadTrackModel(QAbstractItemModel* pNewModel, bool restore
 
     if (pNewTrackModel->hasCapabilities(TrackModel::Capability::ReceiveDrops)) {
         setDragDropMode(QAbstractItemView::DragDrop);
-        setDropIndicatorShown(true);
+        // Custom Rekordbox 7 DragTargetRowLine is painted in paintEvent()
+        setDropIndicatorShown(false);
         setAcceptDrops(true);
         //viewport()->setAcceptDrops(true);
     }
@@ -690,34 +721,143 @@ void WTrackTableView::mouseMoveEvent(QMouseEvent* pEvent) {
         QList<QString> locations;
         const QModelIndexList indices = getSelectedRows();
 
+        QModelIndex firstValidIndex;
         for (const QModelIndex& index : indices) {
             if (!index.isValid()) {
                 continue;
             }
+            if (!firstValidIndex.isValid()) {
+                firstValidIndex = index;
+            }
             locations.append(pTrackModel->getTrackLocation(index));
         }
-        DragAndDropHelper::dragTrackLocations(locations, this, "library");
+
+        if (locations.size() == 1 && firstValidIndex.isValid()) {
+            TrackPointer pTrack = pTrackModel->getTrack(firstValidIndex);
+            if (pTrack) {
+                DragAndDropHelper::dragTrack(pTrack, this, QStringLiteral("library"));
+                return;
+            }
+        }
+
+        if (!locations.isEmpty() && firstValidIndex.isValid()) {
+            TrackPointer pFirstTrack = pTrackModel->getTrack(firstValidIndex);
+            if (pFirstTrack) {
+                setProperty("_rbDragTitle", pFirstTrack->getTitle());
+                setProperty("_rbDragArtist", pFirstTrack->getArtist());
+                const double bpm = pFirstTrack->getBpm();
+                setProperty(
+                        "_rbDragBpm",
+                        bpm > 0.0 ? QString::number(bpm, 'f', 1) : QString());
+            }
+            DragAndDropHelper::dragTrackLocations(locations, this, QStringLiteral("library"));
+            setProperty("_rbDragTitle", QVariant());
+            setProperty("_rbDragArtist", QVariant());
+            setProperty("_rbDragBpm", QVariant());
+        } else {
+            DragAndDropHelper::dragTrackLocations(locations, this, QStringLiteral("library"));
+        }
     }
+}
+
+void WTrackTableView::updateDragTargetLine(const QPoint& pos) {
+    int lineY = -1;
+    QAbstractItemModel* pModel = model();
+    if (!pModel || pModel->rowCount() == 0) {
+        lineY = 1;
+    } else {
+        const int dropRow = rowAt(pos.y());
+        if (dropRow >= 0) {
+            const int rowTop = rowViewportPosition(dropRow);
+            const int h = rowHeight(dropRow);
+            lineY = (pos.y() < rowTop + h / 2) ? rowTop : (rowTop + h);
+        } else {
+            const int lastRow = pModel->rowCount() - 1;
+            const int lastBottom = rowViewportPosition(lastRow) + rowHeight(lastRow);
+            if (lastBottom >= 0 && viewport()) {
+                lineY = std::min(lastBottom, viewport()->height() - 2);
+            }
+        }
+    }
+    if (lineY != m_dragTargetLineY) {
+        m_dragTargetLineY = lineY;
+        if (viewport()) {
+            viewport()->update();
+        }
+    }
+}
+
+void WTrackTableView::clearDragTargetLine() {
+    if (m_dragTargetLineY >= 0) {
+        m_dragTargetLineY = -1;
+        if (viewport()) {
+            viewport()->update();
+        }
+    }
+}
+
+void WTrackTableView::paintEvent(QPaintEvent* event) {
+    WLibraryTableView::paintEvent(event);
+
+    if (m_dragTargetLineY < 0 || !viewport()) {
+        return;
+    }
+
+    QPainter painter(viewport());
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    const int viewWidth = viewport()->width();
+    const int maxY = std::max(1, viewport()->height() - 2);
+    const int y = std::clamp(m_dragTargetLineY, 1, maxY);
+
+    // Subtle blue halo + crisp 2px #3898FF Rekordbox 7 DragTargetRowLine
+    painter.fillRect(0, y - 2, viewWidth, 4, QColor(0x38, 0x98, 0xFF, 60));
+    painter.fillRect(0, y - 1, viewWidth, 2, QColor(0x38, 0x98, 0xFF));
+
+    QPainterPath leftCap;
+    leftCap.moveTo(0.0, static_cast<qreal>(y - 4));
+    leftCap.lineTo(5.0, static_cast<qreal>(y));
+    leftCap.lineTo(0.0, static_cast<qreal>(y + 4));
+    leftCap.closeSubpath();
+    painter.fillPath(leftCap, QColor(0x38, 0x98, 0xFF));
 }
 
 // Drag enter event, happens when a dragged item hovers over the track table view
 void WTrackTableView::dragEnterEvent(QDragEnterEvent * event) {
     auto* pTrackModel = getTrackModel();
     if (!pTrackModel || pTrackModel->isLocked() || !event->mimeData()->hasUrls()) {
+        clearDragTargetLine();
         event->ignore();
         return;
     }
     //qDebug() << "dragEnterEvent" << event->mimeData()->formats();
+    bool accepted = false;
     if (event->source() == this) {
         if (pTrackModel->hasCapabilities(TrackModel::Capability::Reorder)) {
             event->acceptProposedAction();
+            accepted = true;
         }
     } else if (DragAndDropHelper::dragEnterAccept(*event->mimeData(),
                        "library",
                        true,
                        true)) {
         event->acceptProposedAction();
+        accepted = true;
     }
+    if (accepted) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        updateDragTargetLine(event->position().toPoint());
+#else
+        updateDragTargetLine(event->pos());
+#endif
+    } else {
+        clearDragTargetLine();
+    }
+}
+
+void WTrackTableView::dragLeaveEvent(QDragLeaveEvent* event) {
+    clearDragTargetLine();
+    WLibraryTableView::dragLeaveEvent(event);
 }
 
 // Drag move event, happens when a dragged item hovers over the track table view...
@@ -726,6 +866,7 @@ void WTrackTableView::dragEnterEvent(QDragEnterEvent * event) {
 void WTrackTableView::dragMoveEvent(QDragMoveEvent * event) {
     auto* pTrackModel = getTrackModel();
     if (!pTrackModel || pTrackModel->isLocked() || !event->mimeData()->hasUrls()) {
+        clearDragTargetLine();
         event->ignore();
         return;
     }
@@ -733,19 +874,33 @@ void WTrackTableView::dragMoveEvent(QDragMoveEvent * event) {
     WLibraryTableView::dragMoveEvent(event);
 
     //qDebug() << "dragMoveEvent" << event->mimeData()->formats();
+    bool accepted = false;
     if (event->source() == this) {
         if (pTrackModel->hasCapabilities(TrackModel::Capability::Reorder)) {
             event->acceptProposedAction();
+            accepted = true;
         } else {
             event->ignore();
         }
     } else {
         event->acceptProposedAction();
+        accepted = true;
+    }
+
+    if (accepted) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        updateDragTargetLine(event->position().toPoint());
+#else
+        updateDragTargetLine(event->pos());
+#endif
+    } else {
+        clearDragTargetLine();
     }
 }
 
 // Drag-and-drop "drop" event. Occurs when something is dropped onto the track table view
 void WTrackTableView::dropEvent(QDropEvent * event) {
+    clearDragTargetLine();
     TrackModel* pTrackModel = getTrackModel();
     // We only do things to the TrackModel in this method so if we don't have
     // one we should just bail.
@@ -1841,4 +1996,113 @@ QString WTrackTableView::getModelStateKey() const {
 
 void WTrackTableView::keyNotationChanged() {
     QWidget::update();
+    if (viewport()) {
+        viewport()->update();
+    }
+}
+
+void WTrackTableView::slotActiveDeckKeyChanged() {
+    const bool deck1Playing = m_pDeck1Play && m_pDeck1Play->get() > 0.5;
+    const bool deck2Playing = m_pDeck2Play && m_pDeck2Play->get() > 0.5;
+    const bool deck1Leader = m_pDeck1Leader && m_pDeck1Leader->get() > 0.5;
+    const bool deck2Leader = m_pDeck2Leader && m_pDeck2Leader->get() > 0.5;
+
+    const auto deck1Key = m_pDeck1Key
+            ? KeyUtils::keyFromNumericValue(m_pDeck1Key->get())
+            : mixxx::track::io::key::INVALID;
+    const auto deck2Key = m_pDeck2Key
+            ? KeyUtils::keyFromNumericValue(m_pDeck2Key->get())
+            : mixxx::track::io::key::INVALID;
+
+    // Effective audible level for each deck combining channel fader + crossfader.
+    const double vol1 = m_pDeck1Volume ? m_pDeck1Volume->get() : 1.0;
+    const double vol2 = m_pDeck2Volume ? m_pDeck2Volume->get() : 1.0;
+    const double xfader = m_pCrossfader ? m_pCrossfader->get() : 0.0;
+    const double eff1 = vol1 * (1.0 - std::max(0.0, xfader));
+    const double eff2 = vol2 * (1.0 + std::min(0.0, xfader));
+
+    mixxx::track::io::key::ChromaticKey newActiveKey = mixxx::track::io::key::INVALID;
+    if (deck1Playing && !deck2Playing) {
+        newActiveKey = deck1Key;
+    } else if (deck2Playing && !deck1Playing) {
+        newActiveKey = deck2Key;
+    } else if (deck1Playing && deck2Playing) {
+        // Prefer sync leader (Master deck) or louder audible channel when both decks are playing.
+        bool preferDeck2 = false;
+        if (deck2Leader && !deck1Leader) {
+            preferDeck2 = true;
+        } else if (!deck1Leader) {
+            preferDeck2 = eff2 > eff1;
+        }
+        if (preferDeck2) {
+            newActiveKey = deck2Key != mixxx::track::io::key::INVALID ? deck2Key : deck1Key;
+        } else {
+            newActiveKey = deck1Key != mixxx::track::io::key::INVALID ? deck1Key : deck2Key;
+        }
+    } else {
+        // Neither deck is currently playing: follow explicit Master (sync_leader) deck,
+        // or the loaded/audible deck (matches Rekordbox 7 cued-Master harmonic highlighting).
+        if (deck2Leader && !deck1Leader && deck2Key != mixxx::track::io::key::INVALID) {
+            newActiveKey = deck2Key;
+        } else if (deck1Leader && !deck2Leader && deck1Key != mixxx::track::io::key::INVALID) {
+            newActiveKey = deck1Key;
+        } else if (deck1Key != mixxx::track::io::key::INVALID &&
+                deck2Key == mixxx::track::io::key::INVALID) {
+            newActiveKey = deck1Key;
+        } else if (deck2Key != mixxx::track::io::key::INVALID &&
+                deck1Key == mixxx::track::io::key::INVALID) {
+            newActiveKey = deck2Key;
+        } else if (deck1Key != mixxx::track::io::key::INVALID &&
+                deck2Key != mixxx::track::io::key::INVALID) {
+            newActiveKey = (eff2 > eff1) ? deck2Key : deck1Key;
+        }
+    }
+
+    if (newActiveKey == m_activeDeckKey) {
+        return;
+    }
+    m_activeDeckKey = newActiveKey;
+
+    if (viewport()) {
+        if (m_keyColumn >= 0 && !isColumnHidden(m_keyColumn)) {
+            const int x = columnViewportPosition(m_keyColumn);
+            const int w = columnWidth(m_keyColumn);
+            viewport()->update(QRect(x, 0, w, viewport()->height()));
+        } else {
+            viewport()->update();
+        }
+    }
+}
+
+// static
+bool WTrackTableView::isKeyCompatible(
+        mixxx::track::io::key::ChromaticKey activeKey,
+        mixxx::track::io::key::ChromaticKey candidateKey) {
+    if (activeKey == mixxx::track::io::key::INVALID ||
+            candidateKey == mixxx::track::io::key::INVALID) {
+        return false;
+    }
+    if (candidateKey == activeKey) {
+        return true;
+    }
+    const int activeNum = KeyUtils::keyToOpenKeyNumber(activeKey);
+    const int rowNum = KeyUtils::keyToOpenKeyNumber(candidateKey);
+    if (activeNum <= 0 || rowNum <= 0) {
+        return false;
+    }
+    // Relative major/minor (A <-> B of the same Camelot/OpenKey number)
+    if (activeNum == rowNum) {
+        return true;
+    }
+    // +/- 1 step on the Camelot / Circle of Fifths wheel (same mode)
+    if (KeyUtils::keyIsMajor(activeKey) == KeyUtils::keyIsMajor(candidateKey)) {
+        const int delta = (rowNum - activeNum + 12) % 12;
+        return delta == 1 || delta == 11;
+    }
+    return false;
+}
+
+bool WTrackTableView::isKeyCompatibleWithActiveDeck(
+        mixxx::track::io::key::ChromaticKey key) const {
+    return isKeyCompatible(m_activeDeckKey, key);
 }

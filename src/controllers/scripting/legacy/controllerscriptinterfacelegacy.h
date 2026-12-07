@@ -49,6 +49,10 @@ class ControllerScriptInterfaceLegacy : public QObject {
     Q_INVOKABLE void log(const QString& message);
     Q_INVOKABLE int beginTimer(int interval, QJSValue scriptCode, bool oneShot = false);
     Q_INVOKABLE void stopTimer(int timerId);
+    Q_INVOKABLE void cdjJogTouch(int deck, bool touched, bool shift = false);
+    Q_INVOKABLE void cdjJogTurn(int deck, int deltaTicks, bool isPlatter, bool isShift = false);
+    Q_INVOKABLE void cdjJogSetVinylMode(int deck, bool enabled);
+    Q_INVOKABLE void cdjJogReset(int deck);
     Q_INVOKABLE void scratchEnable(int deck,
             int intervalsPerRev,
             double rpm,

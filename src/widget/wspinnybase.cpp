@@ -654,6 +654,11 @@ void WSpinnyBase::dragEnterEvent(QDragEnterEvent* pEvent) {
     DragAndDropHelper::handleTrackDragEnterEvent(pEvent, m_group, m_pConfig);
 }
 
+void WSpinnyBase::dragLeaveEvent(QDragLeaveEvent* pEvent) {
+    DragAndDropHelper::handleTrackDragLeaveEvent(m_group);
+    WGLWidget::dragLeaveEvent(pEvent);
+}
+
 void WSpinnyBase::dropEvent(QDropEvent* pEvent) {
     DragAndDropHelper::handleTrackDropEvent(pEvent, *this, m_group, m_pConfig);
 }

@@ -27,7 +27,13 @@ class allshader::WaveformRenderBeat final : public allshader::WaveformRenderer {
   private:
     mixxx::UnicolorShader m_shader;
     QColor m_color;
+    QColor m_barColor;     // downbeat triangles
+    QColor m_barLineColor; // downbeat line
     VertexData m_vertices;
+    VertexData m_barHaloVertices; // subtle dark contrast edge behind downbeat line
+    VertexData m_barVertices;
+    VertexData m_shadowVertices; // beat end-cap triangles
+    VertexData m_barCapVertices;
 
     bool m_isSlipRenderer;
 

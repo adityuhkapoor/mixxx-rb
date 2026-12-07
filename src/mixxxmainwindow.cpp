@@ -1,10 +1,26 @@
+#include <QDockWidget>
+#include <QShortcut>
+#include "control/aicontrolbridge.h"
+#include "engine/enginemixer.h"
+#include "widget/aicopilotwidget.h"
 #include "mixxxmainwindow.h"
+#include "../tools/rb_qa/capture_layout.h"
 
 #include <QCheckBox>
 #include <QCloseEvent>
+#include <QDateTime>
 #include <QDebug>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QOpenGLContext>
+#include <QRegularExpression>
+#include <QTimer>
 #include <QUrl>
 
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
@@ -42,7 +58,9 @@
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "recording/recordingmanager.h"
+#include "skin/legacy/colorschemeparser.h"
 #include "skin/legacy/launchimage.h"
+#include "skin/legacy/legacyskinparser.h"
 #include "skin/skinloader.h"
 #include "soundio/soundmanager.h"
 #include "sources/soundsourceproxy.h"
@@ -86,6 +104,10 @@ inline bool supportsGlobalMenu() {
 
 const ConfigKey kHideMenuBarConfigKey = ConfigKey("[Config]", "hide_menubar");
 const ConfigKey kMenuBarHintConfigKey = ConfigKey("[Config]", "show_menubar_hint");
+const QString kHotReloadCmdPath = QStringLiteral("/tmp/mixxx_hot_reload.cmd");
+const QString kHotReloadStatusPath = QStringLiteral("/tmp/mixxx_hot_reload.status");
+constexpr int kHotReloadPollMs = 40;
+constexpr int kHotReloadDebounceMs = 150;
 } // namespace
 
 MixxxMainWindow::MixxxMainWindow(std::shared_ptr<mixxx::CoreServices> pCoreServices)
@@ -384,6 +406,36 @@ void MixxxMainWindow::initialize() {
     // million different variables the first waveform may be horribly
     // corrupted. See bug 521509 -- bkgood ?? -- vrince
     setCentralWidget(m_pCentralWidget);
+    captureRbLayouts(this, m_pCentralWidget);
+
+    // Dock our sleek AI Co-Pilot transition bar at the bottom (toggleable with Cmd+Shift+A)
+    if (!m_pAiCopilotDock && m_pCoreServices && m_pCoreServices->getPlayerManager()) {
+        m_pAiCopilotDock = new QDockWidget(this);
+        m_pAiCopilotDock->setObjectName(QStringLiteral("AiCopilotDock"));
+        m_pAiCopilotDock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+        m_pAiCopilotDock->setAllowedAreas(Qt::BottomDockWidgetArea);
+        m_pAiCopilotDock->setTitleBarWidget(new QWidget(m_pAiCopilotDock)); // borderless sleek bar
+        m_pAiCopilotWidget = new AiCopilotWidget(
+                m_pCoreServices->getPlayerManager(), m_pAiCopilotDock);
+        m_pAiCopilotDock->setWidget(m_pAiCopilotWidget);
+        addDockWidget(Qt::BottomDockWidgetArea, m_pAiCopilotDock);
+        auto* sc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+A")), this);
+        connect(sc, &QShortcut::activated, m_pAiCopilotWidget, &AiCopilotWidget::toggleCollapsed);
+    }
+
+    // Start localhost HTTP/JSON live control bridge on 127.0.0.1:8795
+    if (!m_pAiControlBridge && m_pCoreServices &&
+            m_pCoreServices->getPlayerManager() && m_pCoreServices->getEngine()) {
+        m_pAiControlBridge = new AiControlBridge(
+                m_pCoreServices->getPlayerManager(),
+                m_pCoreServices->getEngine()->getAiAutomixPlanControl(),
+                this);
+        m_pAiControlBridge->start(AiControlBridge::kDefaultPort);
+        if (m_pAiCopilotWidget) {
+            m_pAiCopilotWidget->setPlanControl(
+                    m_pCoreServices->getEngine()->getAiAutomixPlanControl());
+        }
+    }
 
 #ifndef __APPLE__
     // Ask for permission to auto-hide the menu bar if applicable.
@@ -435,6 +487,8 @@ void MixxxMainWindow::initialize() {
         qDebug("Enabling Auto DJ from CLI flag.");
         ControlObject::set(ConfigKey("[AutoDJ]", "enabled"), 1.0);
     }
+
+    setupHotReloadWatcher();
 }
 
 MixxxMainWindow::~MixxxMainWindow() {
@@ -1503,4 +1557,243 @@ void MixxxMainWindow::initializationProgressUpdate(int progress, const QString& 
         m_pLaunchImage->progress(progress, serviceName);
     }
     qApp->processEvents();
+}
+
+void MixxxMainWindow::setupHotReloadWatcher() {
+    // Discard any stale command file left over from a previous session.
+    if (QFile::exists(kHotReloadCmdPath)) {
+        QFile::remove(kHotReloadCmdPath);
+    }
+
+    m_pHotReloadWatcher = new QFileSystemWatcher(this);
+    connect(m_pHotReloadWatcher,
+            &QFileSystemWatcher::fileChanged,
+            this,
+            &MixxxMainWindow::slotHotReloadStyleFileChanged);
+
+    m_pHotReloadDebounceTimer = new QTimer(this);
+    m_pHotReloadDebounceTimer->setSingleShot(true);
+    m_pHotReloadDebounceTimer->setInterval(kHotReloadDebounceMs);
+    connect(m_pHotReloadDebounceTimer,
+            &QTimer::timeout,
+            this,
+            &MixxxMainWindow::slotExecutePendingHotReload);
+
+    m_pHotReloadPollTimer = new QTimer(this);
+    m_pHotReloadPollTimer->setInterval(kHotReloadPollMs);
+    connect(m_pHotReloadPollTimer,
+            &QTimer::timeout,
+            this,
+            &MixxxMainWindow::slotHotReloadPollCmd);
+
+    connect(this,
+            &MixxxMainWindow::skinLoaded,
+            this,
+            &MixxxMainWindow::updateHotReloadStyleWatch,
+            Qt::UniqueConnection);
+
+    updateHotReloadStyleWatch();
+    m_pHotReloadPollTimer->start();
+
+    qInfo() << "[HotReload] Live hot-reload active: cmd=" << kHotReloadCmdPath
+            << "style=" << m_watchedStylePath;
+}
+
+void MixxxMainWindow::updateHotReloadStyleWatch() {
+    if (!m_pHotReloadWatcher || !m_pSkinLoader) {
+        return;
+    }
+    const QStringList existing = m_pHotReloadWatcher->files();
+    if (!existing.isEmpty()) {
+        m_pHotReloadWatcher->removePaths(existing);
+    }
+    m_watchedStylePath.clear();
+
+    const mixxx::skin::SkinPointer pSkin = m_pSkinLoader->getConfiguredSkin();
+    if (!pSkin || !pSkin->isValid()) {
+        return;
+    }
+    const QString stylePath =
+            pSkin->path().absoluteFilePath() + QStringLiteral("/style.qss");
+    if (QFileInfo::exists(stylePath)) {
+        m_pHotReloadWatcher->addPath(stylePath);
+        m_watchedStylePath = stylePath;
+    }
+}
+
+void MixxxMainWindow::slotHotReloadStyleFileChanged(const QString& path) {
+    // Re-attach watch in case the file was replaced atomically (e.g. rsync/mv/editor save).
+    if (m_pHotReloadWatcher && QFileInfo::exists(path) &&
+            !m_pHotReloadWatcher->files().contains(path)) {
+        m_pHotReloadWatcher->addPath(path);
+    }
+    if (m_pendingHotReloadMode != HotReloadMode::Skin) {
+        m_pendingHotReloadMode = HotReloadMode::Qss;
+    }
+    if (m_pHotReloadDebounceTimer) {
+        m_pHotReloadDebounceTimer->start(kHotReloadDebounceMs);
+    }
+}
+
+void MixxxMainWindow::slotHotReloadPollCmd() {
+    if (!QFileInfo::exists(kHotReloadCmdPath)) {
+        return;
+    }
+    QFile cmdFile(kHotReloadCmdPath);
+    if (!cmdFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return;
+    }
+    const QString rawCmd = QString::fromUtf8(cmdFile.readAll()).trimmed().toLower();
+    cmdFile.close();
+    if (rawCmd.isEmpty()) {
+        // Writer may still be flushing non-atomic write; retry on next poll tick.
+        return;
+    }
+    QFile::remove(kHotReloadCmdPath);
+
+    // Take the first token in case a timestamp/nonce was appended.
+    const QString cmd = rawCmd.section(QRegularExpression(QStringLiteral("\\s+")), 0, 0);
+
+    if (cmd == QStringLiteral("qss") || cmd == QStringLiteral("style") ||
+            cmd == QStringLiteral("stylesheet")) {
+        if (m_pendingHotReloadMode == HotReloadMode::Skin) {
+            // A full skin reload is already queued and supersedes QSS-only.
+            return;
+        }
+        if (m_pHotReloadDebounceTimer && m_pHotReloadDebounceTimer->isActive()) {
+            m_pHotReloadDebounceTimer->stop();
+        }
+        m_pendingHotReloadMode = HotReloadMode::None;
+        hotReloadStyleSheet();
+    } else if (cmd == QStringLiteral("skin") || cmd == QStringLiteral("full") ||
+            cmd == QStringLiteral("xml") || cmd == QStringLiteral("reboot")) {
+        m_pendingHotReloadMode = HotReloadMode::Skin;
+        if (m_pHotReloadDebounceTimer) {
+            m_pHotReloadDebounceTimer->start(kHotReloadDebounceMs);
+        } else {
+            hotReloadSkin();
+        }
+    } else {
+        qWarning() << "[HotReload] Unknown command in" << kHotReloadCmdPath << ":" << cmd;
+        writeHotReloadStatus(cmd, false, 0, QStringLiteral("unknown command"));
+    }
+}
+
+void MixxxMainWindow::slotExecutePendingHotReload() {
+    const HotReloadMode mode = m_pendingHotReloadMode;
+    m_pendingHotReloadMode = HotReloadMode::None;
+    if (mode == HotReloadMode::Skin) {
+        hotReloadSkin();
+    } else if (mode == HotReloadMode::Qss) {
+        hotReloadStyleSheet();
+    }
+}
+
+void MixxxMainWindow::hotReloadStyleSheet() {
+    if (m_inRebootMixxxView || !m_pCentralWidget || !m_pSkinLoader) {
+        return;
+    }
+    QElapsedTimer timer;
+    timer.start();
+
+    const mixxx::skin::SkinPointer pSkin = m_pSkinLoader->getConfiguredSkin();
+    if (!pSkin || !pSkin->isValid()) {
+        qWarning() << "[HotReload] No valid configured skin for QSS reload";
+        writeHotReloadStatus(QStringLiteral("qss"), false, timer.elapsed(), QStringLiteral("invalid skin"));
+        return;
+    }
+
+    const QString skinPath = pSkin->path().absoluteFilePath();
+    const QString resPath = m_pCoreServices->getSettings()->getResourcePath();
+
+    // Mirror LegacySkinParser::parseSkin search paths so skin:/ and skins:/ resolve identically.
+    QDir::setSearchPaths(QStringLiteral("skin"), QStringList{skinPath});
+    QDir::setSearchPaths(QStringLiteral("skins"), QStringList{resPath + QStringLiteral("skins/")});
+
+    QString style;
+    const QDomElement skinDoc = LegacySkinParser::openSkin(skinPath);
+    if (!skinDoc.isNull()) {
+        style = LegacySkinParser::getStyleFromNode(skinDoc);
+        const QDomNode schemeNode = ColorSchemeParser::findConfiguredColorSchemeNode(
+                skinDoc, m_pCoreServices->getSettings());
+        if (!schemeNode.isNull()) {
+            style.append(LegacySkinParser::getStyleFromNode(schemeNode));
+        }
+    }
+    if (style.isEmpty()) {
+        QFile qssFile(skinPath + QStringLiteral("/style.qss"));
+        if (qssFile.open(QIODevice::ReadOnly)) {
+            style = QString::fromLocal8Bit(qssFile.readAll());
+            style.replace(QStringLiteral("QGroupBox"), QStringLiteral("WWidgetGroup"));
+        }
+    }
+    if (style.isEmpty()) {
+        qWarning() << "[HotReload] Empty stylesheet from" << skinPath;
+        writeHotReloadStatus(QStringLiteral("qss"), false, timer.elapsed(), QStringLiteral("empty stylesheet"));
+        return;
+    }
+
+    // Apply exact same URL rewriting as LegacySkinParser::stylesheetAbsIconPaths().
+    style.replace(QStringLiteral("url(skins:"),
+            QStringLiteral("url(") + resPath + QStringLiteral("skins/"));
+    style.replace(QStringLiteral("url(skin:"),
+            QStringLiteral("url(") + skinPath + QStringLiteral("/"));
+
+    tryParseAndSetDefaultStyleSheet();
+    m_pCentralWidget->setStyleSheet(style);
+    if (m_pMenuBar) {
+        m_pMenuBar->setStyleSheet(style);
+    }
+
+    updateHotReloadStyleWatch();
+
+    const qint64 elapsedMs = timer.elapsed();
+    qInfo() << "[HotReload] QSS hot-reloaded for" << pSkin->name()
+            << "in" << elapsedMs << "ms (zero audio dropout)";
+    writeHotReloadStatus(QStringLiteral("qss"), true, elapsedMs, pSkin->name());
+}
+
+void MixxxMainWindow::hotReloadSkin() {
+    if (m_inRebootMixxxView) {
+        return;
+    }
+    QElapsedTimer timer;
+    timer.start();
+
+    const mixxx::skin::SkinPointer pSkin =
+            m_pSkinLoader ? m_pSkinLoader->getConfiguredSkin() : nullptr;
+    const QString skinName = (pSkin && pSkin->isValid()) ? pSkin->name() : QStringLiteral("unknown");
+
+    // rebootMixxxView() destroys and recreates only GUI widgets (m_pCentralWidget + waveforms).
+    // CoreServices (EngineMixer, SoundManager, PlayerManager, playing decks, controllers,
+    // and m_pAiCopilotDock) remain completely alive with zero audio interruption.
+    rebootMixxxView();
+    updateHotReloadStyleWatch();
+
+    const qint64 elapsedMs = timer.elapsed();
+    qInfo() << "[HotReload] Full skin hot-reloaded for" << skinName
+            << "in" << elapsedMs << "ms (zero audio dropout)";
+    writeHotReloadStatus(QStringLiteral("skin"), true, elapsedMs, skinName);
+}
+
+void MixxxMainWindow::writeHotReloadStatus(const QString& mode,
+        bool ok,
+        qint64 elapsedMs,
+        const QString& detail) {
+    QJsonObject obj;
+    obj.insert(QStringLiteral("ok"), ok);
+    obj.insert(QStringLiteral("mode"), mode);
+    obj.insert(QStringLiteral("elapsed_ms"), static_cast<qint64>(elapsedMs));
+    obj.insert(QStringLiteral("detail"), detail);
+    obj.insert(QStringLiteral("timestamp_ms"), QDateTime::currentMSecsSinceEpoch());
+
+    const QString tmpPath = kHotReloadStatusPath + QStringLiteral(".tmp");
+    QFile out(tmpPath);
+    if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        out.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        out.write("\n");
+        out.close();
+        QFile::remove(kHotReloadStatusPath);
+        QFile::rename(tmpPath, kHotReloadStatusPath);
+    }
 }

@@ -96,6 +96,10 @@ BaseTrackPlayerImpl::BaseTrackPlayerImpl(
     m_pDuration = std::make_unique<ControlObject>(
         ConfigKey(getGroup(), "duration"));
 
+    // Whether a track is currently dragged over this player
+    m_pTrackDragHover = std::make_unique<ControlObject>(
+            ConfigKey(getGroup(), "track_drag_hover"));
+
     // Track color of the current track
     m_pTrackColor = std::make_unique<ControlObject>(
             ConfigKey(getGroup(), "track_color"));
@@ -652,6 +656,13 @@ void BaseTrackPlayerImpl::slotTrackLoaded(TrackPointer pNewTrack,
                 m_pRateRatio->set(ControlObject::get(ConfigKey(
                         m_pChannelToCloneFrom->getGroup(), "rate_ratio")));
             }
+
+            // copy keylock (Master Tempo) before pitch_adjust so LockOriginalKey
+            // does not clear the cloned deck's key shift
+            ControlObject::set(
+                    ConfigKey(getGroup(), QStringLiteral("keylock")),
+                    ControlObject::get(ConfigKey(
+                            m_pChannelToCloneFrom->getGroup(), QStringLiteral("keylock"))));
 
             // copy pitch
             m_pPitchAdjust->set(ControlObject::get(ConfigKey(

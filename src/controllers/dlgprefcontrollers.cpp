@@ -31,7 +31,8 @@ DlgPrefControllers::DlgPrefControllers(DlgPreferences* pPreferences,
     setupUi(this);
     // Create text color for the cue mode link "?" to the manual
     createLinkColor();
-    setupControllerWidgets();
+    // Controller pages are created in slotShow() and destroyed in slotHide().
+    // This keeps no Controller pointers alive while the dialog is hidden.
 
     connect(btnOpenUserMappings, &QPushButton::clicked, this, [this]() {
         QString mappingsPath = userMappingsPath(m_pConfig);
@@ -89,6 +90,16 @@ void DlgPrefControllers::openLocalFile(const QString& file) {
     mixxx::DesktopHelper::openUrl(QUrl::fromLocalFile(file));
 }
 
+void DlgPrefControllers::slotShow() {
+    if (m_controllerPages.isEmpty()) {
+        setupControllerWidgets();
+    }
+}
+
+void DlgPrefControllers::slotHide() {
+    destroyControllerWidgets();
+}
+
 void DlgPrefControllers::slotUpdate() {
 }
 
@@ -136,13 +147,17 @@ bool DlgPrefControllers::handleTreeItemClick(QTreeWidgetItem* clickedItem) {
 
 void DlgPrefControllers::rescanControllers() {
     destroyControllerWidgets();
-    setupControllerWidgets();
+    // Do not keep pages (and therefore raw Controller pointers) alive while
+    // the dialog is hidden. They are recreated in slotShow().
+    if (m_pDlgPreferences->isVisible()) {
+        setupControllerWidgets();
+    }
 }
 
 void DlgPrefControllers::destroyControllerWidgets() {
-    // NOTE: this assumes that the list of controllers does not change during the lifetime of Mixxx.
-    // This is currently true, but once we support hotplug, we will need better lifecycle management
-    // to keep this dialog and the controllermanager consistent.
+    // The controller list can change on hotplug. Destroying the pages here
+    // makes sure no DlgPrefController keeps a stale Controller pointer while
+    // the dialog is hidden or while the controller thread rescans.
     QList<Controller*> controllerList =
             m_pControllerManager->getControllerList(false, true);
     for (auto* pController : std::as_const(controllerList)) {

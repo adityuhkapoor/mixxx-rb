@@ -1,5 +1,7 @@
 #include "effects/backends/builtin/tremoloeffect.h"
 
+#include <cmath>
+
 namespace {
 //  Used to avoid gain discontinuities when changing parameters too fast
 constexpr double kMaxGainIncrement = 0.001;
@@ -151,8 +153,8 @@ void TremoloEffect::processChannel(
     double rate = m_pRateParameter->value();
     if (gf.beat_length.has_value() && gf.beat_fraction_buffer_end.has_value()) {
         if (m_pQuantizeParameter->toBool()) {
-            const auto divider = static_cast<int>(log2(rate));
-            rate = pow(2, divider);
+            const auto divider = static_cast<int>(std::round(std::log2(rate)));
+            rate = std::pow(2.0, divider);
 
             if (m_pTripletParameter->toBool()) {
                 rate *= 3.0;

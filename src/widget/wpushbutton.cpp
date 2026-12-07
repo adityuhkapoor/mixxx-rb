@@ -36,6 +36,9 @@ void WPushButton::setup(const QDomNode& node, const SkinContext& context) {
     // Number of states
     int iNumStates = context.selectInt(node, "NumberStates");
     setStates(iNumStates);
+    if (!context.selectString(node, "SetValue").isEmpty()) {
+        m_setValue = context.selectInt(node, "SetValue");
+    }
 
     // Set background pixmap if available
 
@@ -116,7 +119,10 @@ void WPushButton::setup(const QDomNode& node, const SkinContext& context) {
 
                 m_text.replace(iState, stateContext->selectString(state, "Text"));
                 QString alignment = stateContext->selectString(state, "Alignment").toLower();
-                if (alignment == "left") {
+                if (alignment == "topleft") {
+                    // RB: pad labels sit in the top-left corner like rekordbox.
+                    m_align.replace(iState, static_cast<int>(Qt::AlignLeft | Qt::AlignTop));
+                } else if (alignment == "left") {
                     m_align.replace(iState, Qt::AlignLeft);
                 } else if (alignment == "right") {
                     m_align.replace(iState, Qt::AlignRight);
@@ -373,6 +379,11 @@ void WPushButton::paintOnDevice(QPaintDevice* pd, int idx) {
 }
 
 void WPushButton::mousePressEvent(QMouseEvent * e) {
+    if (e->button() == Qt::LeftButton && m_setValue >= 0) {
+        setControlParameterLeftDown(m_setValue);
+        restyleAndRepaint();
+        return;
+    }
     const bool leftClick = e->button() == Qt::LeftButton;
     const bool rightClick = e->button() == Qt::RightButton;
 
@@ -475,6 +486,9 @@ void WPushButton::focusOutEvent(QFocusEvent* e) {
 }
 
 void WPushButton::mouseReleaseEvent(QMouseEvent * e) {
+    if (m_setValue >= 0) {
+        return;
+    }
     const bool leftClick = e->button() == Qt::LeftButton;
     const bool rightClick = e->button() == Qt::RightButton;
 

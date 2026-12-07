@@ -12,6 +12,8 @@ class WNumberPos : public WNumber {
   public:
     explicit WNumberPos(const QString& group, QWidget* parent = nullptr);
 
+    void setup(const QDomNode& node, const SkinContext& context) override;
+
   protected:
     void mousePressEvent(QMouseEvent* pEvent) override;
 
@@ -26,6 +28,12 @@ class WNumberPos : public WNumber {
 
     TrackTime::DisplayMode m_displayMode;
     TrackTime::DisplayFormat m_displayFormat;
+
+    // RB skin options: <DisplayMode>elapsed|remaining</DisplayMode> pins this
+    // widget to one mode (ignores the global toggle); <TimeStyle>rekordbox
+    // renders "MM:SS.d" like rekordbox.
+    bool m_bFixedMode = false;
+    bool m_bRekordboxStyle = false;
 
     double m_dOldTimeElapsed;
     ControlProxy* m_pTimeElapsed;

@@ -1,0 +1,164 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Template>
+  <WidgetGroup>
+    <ObjectName>ToolBar</ObjectName>
+    <Layout>horizontal</Layout>
+    <SizePolicy>e,min</SizePolicy>
+    <Children>
+      <WidgetGroup>
+        <SizePolicy>me,min</SizePolicy>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>ClockWidget</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>min,min</SizePolicy>
+        <Children>
+          <Time>
+            <TooltipId>time</TooltipId>
+          </Time>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>LatencyBatteryContainer</ObjectName>
+        <Layout>horizontal</Layout>
+        <SizePolicy>min,min</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <ObjectName />
+            <Layout>vertical</Layout>
+            <Children>
+              <WidgetGroup>
+                <Size>,0min</Size>
+              </WidgetGroup>
+              <WidgetGroup>
+                <ObjectName>LatencyMeterBox</ObjectName>
+                <Size>61f,7f</Size>
+                <Layout>vertical</Layout>
+                <Children>
+                  <VuMeter>
+                    <TooltipId>audio_latency_usage</TooltipId>
+                    <Size>59f,5f</Size>
+                    <PathBack>skin:<Variable name="StyleScheme" />/style/latency_bg.png</PathBack>
+                    <PathVu>skin:<Variable name="StyleScheme" />/style/latency_over.png</PathVu>
+                    <Horizontal>true</Horizontal>
+                    <PeakHoldSize>5</PeakHoldSize>
+                    <PeakHoldTime>1000</PeakHoldTime>
+                    <PeakFallTime>100</PeakFallTime>
+                    <PeakFallStep>1</PeakFallStep>
+                    <Connection>
+                      <ConfigKey>[App],audio_latency_usage</ConfigKey>
+                    </Connection>
+                  </VuMeter>
+                </Children>
+                <Connection>
+                  <ConfigKey>[App],audio_latency_overload</ConfigKey>
+                  <BindProperty>highlight</BindProperty>
+                </Connection>
+              </WidgetGroup>
+              <Label>
+                <ObjectName>LatencyLabel</ObjectName>
+                <TooltipId>audio_latency_usage</TooltipId>
+                <Size>0min,10f</Size>
+                <Alignment>center</Alignment>
+                <Text>CPU Load</Text>
+              </Label>
+            </Children>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>RecBox</ObjectName>
+        <Layout>stacked</Layout>
+        <Size>72f,20f</Size>
+        <Children>
+          <Template src="skin:controls/button_2state.xml">
+            <SetVariable name="ObjectName">RecButton</SetVariable>
+            <SetVariable name="TooltipId">toggle_recording</SetVariable>
+            <SetVariable name="Size">68f,20f</SetVariable>
+            <SetVariable name="ConfigKey">[Recording],toggle_recording</SetVariable>
+          </Template>
+          <WidgetGroup>
+            <Layout>horizontal</Layout>
+            <Size>68f,20f</Size>
+            <Children>
+              <Label>
+                <ObjectName>RecDot</ObjectName>
+                <Size>15f,20f</Size>
+                <Connection>
+                  <ConfigKey>[Recording],status</ConfigKey>
+                  <BindProperty>highlight</BindProperty>
+                </Connection>
+              </Label>
+              <RecordingDuration>
+                <ObjectName>RecDuration</ObjectName>
+                <Size>53f,20f</Size>
+                <InactiveText>REC</InactiveText>
+                <Alignment>center</Alignment>
+                <Connection>
+                  <ConfigKey>[Recording],status</ConfigKey>
+                  <BindProperty>highlight</BindProperty>
+                </Connection>
+              </RecordingDuration>
+            </Children>
+          </WidgetGroup>
+          <Template src="skin:controls/button_3state_display.xml">
+            <SetVariable name="ObjectName">RecFeedback</SetVariable>
+            <SetVariable name="Size">72f,20f</SetVariable>
+            <SetVariable name="ConfigKey">[Recording],toggle_recording</SetVariable>
+            <SetVariable name="ConfigKeyDisp">[Recording],status</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <PushButton>
+        <ObjectName>TidalSync</ObjectName>
+        <Size>72f,20f</Size>
+        <NumberStates>2</NumberStates>
+        <State><Number>0</Number><Text>↻ TIDAL</Text></State>
+        <State><Number>1</Number><Text>↻ TIDAL</Text></State>
+        <Connection>
+          <ConfigKey>[RB],tidal_refresh</ConfigKey>
+          <ButtonState>LeftButton</ButtonState>
+          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+          <ConnectValueToWidget>false</ConnectValueToWidget>
+        </Connection>
+        <Connection>
+          <ConfigKey>[RB],tidal_syncing</ConfigKey>
+          <ConnectValueFromWidget>false</ConnectValueFromWidget>
+        </Connection>
+        <Connection>
+          <ConfigKey>[RB],tidal_syncing</ConfigKey>
+          <BindProperty>highlight</BindProperty>
+        </Connection>
+      </PushButton>
+      <PushButton>
+        <Size>80f,20f</Size>
+        <TooltipId>skin_settings</TooltipId>
+        <ObjectName>SkinSettingsToggle</ObjectName>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Text>      SETTINGS</Text>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Text>      SETTINGS</Text>
+        </State>
+        <Connection>
+          <ConfigKey>[Skin],show_settings</ConfigKey>
+        </Connection>
+      </PushButton>
+      <Number>
+        <Size>60f,20f</Size>
+        <NumberOfDigits>1</NumberOfDigits>
+        <Connection>
+          <ConfigKey>[Master],gain</ConfigKey>
+        </Connection>
+      </Number>
+    </Children>
+    <Connection>
+      <ConfigKey>[Skin],show_waveforms</ConfigKey>
+      <BindProperty>highlight</BindProperty>
+    </Connection>
+    <MaximumSize>,26</MaximumSize>
+  </WidgetGroup>
+</Template>

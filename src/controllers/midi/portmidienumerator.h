@@ -11,6 +11,11 @@ class PortMidiEnumerator : public MidiEnumerator {
 
     QList<Controller*> queryDevices() override;
 
+    /// Re-initialises PortMidi so that devices added or removed after the
+    /// initial enumeration are visible. All PortMidi devices must be closed
+    /// before calling this.
+    void reinitialize();
+
   private:
     QList<Controller*> m_devices;
 };

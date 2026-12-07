@@ -1,5 +1,16 @@
 #include "util/dnd.h"
 
+#include <QApplication>
+#include <QFileInfo>
+#include <QFont>
+#include <QFontMetrics>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
+#include <QWidget>
+#include <algorithm>
+#include <cmath>
+
 #include "control/controlobject.h"
 #include "library/parser.h"
 #include "mixer/playermanager.h"
@@ -9,10 +20,155 @@
 
 namespace {
 
+constexpr int kDragGhostWidth = 340;
+constexpr int kDragGhostHeight = 24;
+
+QPixmap createDragRowPixmap(
+        const QString& title,
+        const QString& artist,
+        const QString& bpmText,
+        int extraTrackCount,
+        QWidget* pDragSource) {
+    if (title.isEmpty() && artist.isEmpty() && bpmText.isEmpty() && extraTrackCount <= 0) {
+        return QPixmap();
+    }
+
+    qreal dpr = 2.0;
+    if (pDragSource && pDragSource->devicePixelRatioF() > dpr) {
+        dpr = pDragSource->devicePixelRatioF();
+    }
+
+    QPixmap pixmap(
+            static_cast<int>(std::lround(static_cast<qreal>(kDragGhostWidth) * dpr)),
+            static_cast<int>(std::lround(static_cast<qreal>(kDragGhostHeight) * dpr)));
+    pixmap.setDevicePixelRatio(dpr);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+
+    // Translucent dark Rekordbox 7 drag-row surface with subtle #3898FF border.
+    const QRectF bgRect(
+            0.5,
+            0.5,
+            static_cast<qreal>(kDragGhostWidth) - 1.0,
+            static_cast<qreal>(kDragGhostHeight) - 1.0);
+    QPainterPath bgPath;
+    bgPath.addRoundedRect(bgRect, 3.0, 3.0);
+    painter.fillPath(bgPath, QColor(24, 34, 48, 215));
+    painter.setPen(QPen(QColor(0x38, 0x98, 0xFF, 225), 1.0));
+    painter.drawPath(bgPath);
+
+    // Left accent bar
+    QPainterPath accentPath;
+    accentPath.addRoundedRect(
+            QRectF(2.5, 4.0, 2.5, static_cast<qreal>(kDragGhostHeight) - 8.0),
+            1.0,
+            1.0);
+    painter.fillPath(accentPath, QColor(0x38, 0x98, 0xFF, 235));
+
+    int rightEdge = kDragGhostWidth - 8;
+
+    // Multi-track count pill (+N) on far right
+    if (extraTrackCount > 0) {
+        QFont badgeFont = pDragSource ? pDragSource->font() : QApplication::font();
+        badgeFont.setPixelSize(10);
+        badgeFont.setWeight(QFont::DemiBold);
+        const QFontMetrics badgeFm(badgeFont);
+        const QString badgeText = QStringLiteral("+%1").arg(extraTrackCount);
+        const int badgeW = badgeFm.horizontalAdvance(badgeText) + 10;
+        const int badgeH = 15;
+        const QRectF badgeRect(
+                static_cast<qreal>(rightEdge - badgeW),
+                static_cast<qreal>(kDragGhostHeight - badgeH) * 0.5,
+                static_cast<qreal>(badgeW),
+                static_cast<qreal>(badgeH));
+        QPainterPath badgePath;
+        badgePath.addRoundedRect(badgeRect, 3.0, 3.0);
+        painter.fillPath(badgePath, QColor(0x38, 0x98, 0xFF, 220));
+        painter.setFont(badgeFont);
+        painter.setPen(QColor(0xFF, 0xFF, 0xFF));
+        painter.drawText(badgeRect, Qt::AlignCenter, badgeText);
+        rightEdge -= badgeW + 6;
+    }
+
+    // Right-aligned BPM readout
+    if (!bpmText.isEmpty()) {
+        QFont bpmFont = pDragSource ? pDragSource->font() : QApplication::font();
+        bpmFont.setPixelSize(10);
+        bpmFont.setWeight(QFont::Medium);
+        const QFontMetrics bpmFm(bpmFont);
+        const int bpmW = bpmFm.horizontalAdvance(bpmText) + 2;
+        const QRect bpmRect(rightEdge - bpmW, 0, bpmW, kDragGhostHeight);
+        painter.setFont(bpmFont);
+        painter.setPen(QColor(0x8C, 0xC8, 0xFF));
+        painter.drawText(bpmRect, Qt::AlignRight | Qt::AlignVCenter, bpmText);
+        rightEdge -= bpmW + 8;
+    }
+
+    const int leftEdge = 10;
+    const int availW = rightEdge - leftEdge;
+    if (availW > 8) {
+        QFont titleFont = pDragSource ? pDragSource->font() : QApplication::font();
+        titleFont.setPixelSize(11);
+        titleFont.setWeight(QFont::DemiBold);
+        const QFontMetrics titleFm(titleFont);
+
+        const QString displayTitle = title.isEmpty() ? artist : title;
+        const QString displayArtist = title.isEmpty() ? QString() : artist;
+
+        if (!displayArtist.isEmpty() && availW > 96) {
+            const int fullTitleW = titleFm.horizontalAdvance(displayTitle);
+            const int maxTitleW = std::min(fullTitleW, (availW * 58) / 100);
+            const QString elidedTitle =
+                    titleFm.elidedText(displayTitle, Qt::ElideRight, maxTitleW);
+            const int drawnTitleW = titleFm.horizontalAdvance(elidedTitle);
+
+            painter.setFont(titleFont);
+            painter.setPen(QColor(0xFF, 0xFF, 0xFF));
+            painter.drawText(
+                    QRect(leftEdge, 0, drawnTitleW + 2, kDragGhostHeight),
+                    Qt::AlignLeft | Qt::AlignVCenter,
+                    elidedTitle);
+
+            const int artistLeft = leftEdge + drawnTitleW + 6;
+            const int artistAvailW = rightEdge - artistLeft;
+            if (artistAvailW > 18) {
+                QFont artistFont = titleFont;
+                artistFont.setPixelSize(10);
+                artistFont.setWeight(QFont::Normal);
+                const QFontMetrics artistFm(artistFont);
+                const QString artistWithSep = QStringLiteral("· ") + displayArtist;
+                const QString elidedArtist =
+                        artistFm.elidedText(artistWithSep, Qt::ElideRight, artistAvailW);
+                painter.setFont(artistFont);
+                painter.setPen(QColor(0x98, 0xA8, 0xBC));
+                painter.drawText(
+                        QRect(artistLeft, 0, artistAvailW, kDragGhostHeight),
+                        Qt::AlignLeft | Qt::AlignVCenter,
+                        elidedArtist);
+            }
+        } else {
+            const QString elidedTitle =
+                    titleFm.elidedText(displayTitle, Qt::ElideRight, availW);
+            painter.setFont(titleFont);
+            painter.setPen(QColor(0xFF, 0xFF, 0xFF));
+            painter.drawText(
+                    QRect(leftEdge, 0, availW, kDragGhostHeight),
+                    Qt::AlignLeft | Qt::AlignVCenter,
+                    elidedTitle);
+        }
+    }
+
+    return pixmap;
+}
+
 QDrag* dragUrls(
         const QList<QUrl>& trackUrls,
         QWidget* pDragSource,
-        const QString& sourceIdentifier) {
+        const QString& sourceIdentifier,
+        const QPixmap& dragPixmap = QPixmap()) {
     if (trackUrls.isEmpty()) {
         return nullptr;
     }
@@ -23,7 +179,17 @@ QDrag* dragUrls(
 
     QDrag* drag = new QDrag(pDragSource);
     drag->setMimeData(mimeData);
-    drag->setPixmap(QPixmap(":/images/library/ic_library_drag_and_drop.svg"));
+    if (!dragPixmap.isNull()) {
+        drag->setPixmap(dragPixmap);
+        const qreal dpr = dragPixmap.devicePixelRatio() > 0.0
+                ? dragPixmap.devicePixelRatio()
+                : 1.0;
+        const int logicalHeight = static_cast<int>(
+                std::lround(static_cast<qreal>(dragPixmap.height()) / dpr));
+        drag->setHotSpot(QPoint(16, logicalHeight / 2));
+    } else {
+        drag->setPixmap(QPixmap(":/images/library/ic_library_drag_and_drop.svg"));
+    }
     drag->exec(Qt::CopyAction);
 
     return drag;
@@ -237,9 +403,31 @@ QDrag* DragAndDropHelper::dragTrack(
         TrackPointer pTrack,
         QWidget* pDragSource,
         const QString& sourceIdentifier) {
+    if (!pTrack) {
+        return nullptr;
+    }
     QList<QUrl> trackUrls;
     trackUrls.append(pTrack->getFileInfo().toQUrl());
-    return dragUrls(trackUrls, pDragSource, sourceIdentifier);
+
+    QString title = pTrack->getTitle().trimmed();
+    if (title.isEmpty()) {
+        const QFileInfo fi(pTrack->getFileInfo().location());
+        title = fi.completeBaseName();
+        if (title.isEmpty()) {
+            title = fi.fileName();
+        }
+    }
+    const QString artist = pTrack->getArtist().trimmed();
+    const double bpm = pTrack->getBpm();
+    const QString bpmText = bpm > 0.0 ? QString::number(bpm, 'f', 1) : QString();
+
+    const QPixmap ghostPixmap = createDragRowPixmap(
+            title,
+            artist,
+            bpmText,
+            0,
+            pDragSource);
+    return dragUrls(trackUrls, pDragSource, sourceIdentifier, ghostPixmap);
 }
 
 //static
@@ -248,10 +436,35 @@ QDrag* DragAndDropHelper::dragTrackLocations(
         QWidget* pDragSource,
         const QString& sourceIdentifier) {
     QList<QUrl> trackUrls;
-    foreach (QString location, locations) {
+    for (const QString& location : locations) {
         trackUrls.append(mixxx::FileInfo(location).toQUrl());
     }
-    return dragUrls(trackUrls, pDragSource, sourceIdentifier);
+
+    QString title;
+    QString artist;
+    QString bpmText;
+    if (pDragSource) {
+        title = pDragSource->property("_rbDragTitle").toString().trimmed();
+        artist = pDragSource->property("_rbDragArtist").toString().trimmed();
+        bpmText = pDragSource->property("_rbDragBpm").toString().trimmed();
+    }
+    if (title.isEmpty() && !locations.isEmpty()) {
+        const QFileInfo fi(locations.first());
+        title = fi.completeBaseName();
+        if (title.isEmpty()) {
+            title = fi.fileName();
+        }
+    }
+    const int extraCount = locations.size() > 1
+            ? static_cast<int>(locations.size()) - 1
+            : 0;
+    const QPixmap ghostPixmap = createDragRowPixmap(
+            title,
+            artist,
+            bpmText,
+            extraCount,
+            pDragSource);
+    return dragUrls(trackUrls, pDragSource, sourceIdentifier, ghostPixmap);
 }
 
 //static
@@ -262,10 +475,16 @@ void DragAndDropHelper::handleTrackDragEnterEvent(
     if (allowLoadToPlayer(group, pConfig) &&
             dragEnterAccept(*pEvent->mimeData(), group, true, false)) {
         pEvent->acceptProposedAction();
+        ControlObject::set(ConfigKey(group, "track_drag_hover"), 1.0);
     } else {
         qDebug() << "Ignoring drag enter event, loading not allowed";
         pEvent->ignore();
     }
+}
+
+//static
+void DragAndDropHelper::handleTrackDragLeaveEvent(const QString& group) {
+    ControlObject::set(ConfigKey(group, "track_drag_hover"), 0.0);
 }
 
 //static
@@ -274,6 +493,7 @@ void DragAndDropHelper::handleTrackDropEvent(
         TrackDropTarget& target,
         const QString& group,
         UserSettingsPointer pConfig) {
+    ControlObject::set(ConfigKey(group, "track_drag_hover"), 0.0);
     if (allowLoadToPlayer(group, pConfig)) {
         if (allowDeckCloneAttempt(*pEvent, group)) {
             pEvent->accept();

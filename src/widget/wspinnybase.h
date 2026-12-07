@@ -41,6 +41,7 @@ class WSpinnyBase : public WGLWidget,
             const SkinContext& context,
             const ConfigKey& showCoverConfigKey);
     void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
 
   public slots:

@@ -290,6 +290,15 @@ void WCoverArt::dragEnterEvent(QDragEnterEvent* pEvent) {
     }
 }
 
+void WCoverArt::dragLeaveEvent(QDragLeaveEvent* pEvent) {
+    // If group is empty then we are a library cover art widget and we don't
+    // accept track drops.
+    if (!m_group.isEmpty()) {
+        DragAndDropHelper::handleTrackDragLeaveEvent(m_group);
+    }
+    QWidget::dragLeaveEvent(pEvent);
+}
+
 void WCoverArt::dropEvent(QDropEvent* pEvent) {
     // If group is empty then we are a library cover art widget and we don't
     // accept track drops.

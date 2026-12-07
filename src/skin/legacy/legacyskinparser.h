@@ -79,6 +79,8 @@ class LegacySkinParser : public QObject, public SkinParser {
     QWidget* parseTrackProperty(const QDomElement& node);
     QWidget* parseStarRating(const QDomElement& node);
     QWidget* parseRateRange(const QDomElement& node);
+    QWidget* parsePhaseMeter(const QDomElement& node);
+    QWidget* parseJogDisplay(const QDomElement& node);
     QWidget* parseNumberRate(const QDomElement& node);
     QWidget* parseNumberPos(const QDomElement& node);
     QWidget* parseEngineKey(const QDomElement& node);

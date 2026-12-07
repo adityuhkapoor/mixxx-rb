@@ -10,6 +10,7 @@
 #include "engine/bufferscalers/enginebufferscalest.h"
 #include "engine/cachingreader/cachingreader.h"
 #include "engine/channels/enginechannel.h"
+#include "engine/controls/aidecklinkcontrol.h"
 #include "engine/controls/bpmcontrol.h"
 #include "engine/controls/clockcontrol.h"
 #include "engine/controls/cuecontrol.h"
@@ -228,6 +229,10 @@ EngineBuffer::EngineBuffer(const QString& group,
     // Create the clock controller
     m_pClockControl = new ClockControl(group, pConfig);
     addControl(m_pClockControl);
+
+    // Create the AI Co-Pilot audio-thread sample-locked deck link controller
+    m_pAiDeckLinkControl = new AiDeckLinkControl(group, pConfig);
+    addControl(m_pAiDeckLinkControl);
 
     // Create the cue controller
     m_pCueControl = new CueControl(group, pConfig);
@@ -885,6 +890,11 @@ void EngineBuffer::processTrackLocked(
     // Update the slipped position and seek to it if slip mode was disabled.
     processSlip(iBufferSize);
 
+    // Sample-lock follower deck to leader before processSeek runs this callback
+    if (m_pAiDeckLinkControl) {
+        m_pAiDeckLinkControl->applyBeforeSeek(this, m_playPos, m_trackSampleRateOld);
+    }
+
     // Note: This may affect the m_playPos, play, scaler and crossfade buffer
     processSeek(paused);
 
@@ -1053,6 +1063,7 @@ void EngineBuffer::processTrackLocked(
         rate = m_rate_old;
     }
 
+    m_callbackStartPlayPos = m_playPos;
     const mixxx::audio::FramePos playpos_old = m_playPos;
     bool bCurBufferPaused = false;
     bool atEnd = false;

@@ -369,7 +369,9 @@ QImage WaveformMark::generateImage(float devicePixelRatio) {
         if (!label.isEmpty()) {
             label.prepend(": ");
         }
-        label.prepend(QString::number(getHotCue() + 1));
+        // RB: rekordbox-style hot cue letters (A, B, C ...), matching the pads.
+        const int hc = getHotCue();
+        label.prepend(hc < 26 ? QString(QChar('A' + hc)) : QString::number(hc + 1));
     }
 
     const bool useIcon = m_iconPath != "";

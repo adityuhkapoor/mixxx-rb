@@ -1,5 +1,6 @@
 #include "engine/controls/ratecontrol.h"
 
+#include <QTimer>
 #include <QtDebug>
 
 #include "control/controlobject.h"
@@ -7,6 +8,7 @@
 #include "control/controlproxy.h"
 #include "control/controlpushbutton.h"
 #include "control/controlttrotary.h"
+#include "engine/cdjjogcontroller.h"
 #include "engine/controls/bpmcontrol.h"
 #include "engine/controls/enginecontrol.h"
 #include "engine/positionscratchcontroller.h"
@@ -113,6 +115,25 @@ RateControl::RateControl(const QString& group, UserSettingsPointer pConfig)
           m_bTempStarted(false),
           m_tempRateRatio(0.0),
           m_dRateTempRampChange(0.0) {
+    if (group.startsWith(QStringLiteral("[Channel"))) {
+        m_pCDJJog = CDJJogController::forDeck(group.mid(8, group.size() - 9).toInt());
+    }
+    m_pCDJBypass = std::make_unique<ControlObject>(ConfigKey(group, "cdj_jog_bypass"));
+    m_pCDJTouch = std::make_unique<ControlObject>(ConfigKey(group, "cdj_jog_touch"));
+    m_pCDJActive = std::make_unique<ControlObject>(ConfigKey(group, "cdj_jog_active"));
+    m_pCDJVinyl = std::make_unique<ControlObject>(ConfigKey(group, "cdj_jog_vinyl_mode"), true, false, false, 1);
+    m_pCDJTouch->setReadOnly();
+    m_pCDJActive->setReadOnly();
+    // Publish atomics from the QObject's event loop, never from audio process().
+    auto* telemetry = new QTimer(this);
+    connect(telemetry, &QTimer::timeout, this, [this] {
+        if (m_pCDJJog) {
+            m_pCDJTouch->setAndConfirm(m_pCDJJog->touch.load(std::memory_order_relaxed));
+            m_pCDJActive->setAndConfirm(m_pCDJJog->active.load(std::memory_order_relaxed));
+        }
+    });
+    telemetry->start(16);
+
     // This is the resulting rate ratio that can be used for display or calculations.
     // The track original rate ratio is 1.
     connect(m_pRateRatio.get(),
@@ -199,32 +220,32 @@ RateControl::RateControl(const QString& group, UserSettingsPointer pConfig)
     // FIXME: This should be dependent on sample rate/block size or something
     m_pJogFilter->setFilterLength(25);
 
-//     // Update Internal Settings
-//     // Set Pitchbend Mode
-//     m_eRateRampMode = static_cast<RampMode>(
-//         getConfig()->getValue(ConfigKey("[Controls]","RateRamp"),
-//                               static_cast<int>(RampMode::Stepping)));
+    //     // Update Internal Settings
+    //     // Set Pitchbend Mode
+    //     m_eRateRampMode = static_cast<RampMode>(
+    //         getConfig()->getValue(ConfigKey("[Controls]","RateRamp"),
+    //                               static_cast<int>(RampMode::Stepping)));
 
-//     // Set the Sensitivity
-//     m_iRateRampSensitivity =
-//             getConfig()->getValueString(ConfigKey("[Controls]","RateRampSensitivity")).toInt();
+    //     // Set the Sensitivity
+    //     m_iRateRampSensitivity =
+    //             getConfig()->getValueString(ConfigKey("[Controls]","RateRampSensitivity")).toInt();
 }
 
 void RateControl::setBpmControl(BpmControl* bpmcontrol) {
     m_pBpmControl = bpmcontrol;
 }
 
-//static
+// static
 void RateControl::setRateRampMode(RampMode mode) {
     m_eRateRampMode = mode;
 }
 
-//static
+// static
 RateControl::RampMode RateControl::getRateRampMode() {
     return m_eRateRampMode;
 }
 
-//static
+// static
 void RateControl::setRateRampSensitivity(int sense) {
     // Reverse the actual sensitivity value passed.
     // That way the gui works in an intuitive manner.
@@ -238,42 +259,42 @@ void RateControl::setRateRampSensitivity(int sense) {
     }
 }
 
-//static
+// static
 void RateControl::setTemporaryRateChangeCoarseAmount(double v) {
     m_dTemporaryRateChangeCoarse.setValue(v);
 }
 
-//static
+// static
 void RateControl::setTemporaryRateChangeFineAmount(double v) {
     m_dTemporaryRateChangeFine.setValue(v);
 }
 
-//static
+// static
 void RateControl::setPermanentRateChangeCoarseAmount(double v) {
     m_dPermanentRateChangeCoarse.setValue(v);
 }
 
-//static
+// static
 void RateControl::setPermanentRateChangeFineAmount(double v) {
     m_dPermanentRateChangeFine.setValue(v);
 }
 
-//static
+// static
 double RateControl::getTemporaryRateChangeCoarseAmount() {
     return m_dTemporaryRateChangeCoarse.getValue();
 }
 
-//static
+// static
 double RateControl::getTemporaryRateChangeFineAmount() {
     return m_dTemporaryRateChangeFine.getValue();
 }
 
-//static
+// static
 double RateControl::getPermanentRateChangeCoarseAmount() {
     return m_dPermanentRateChangeCoarse.getValue();
 }
 
-//static
+// static
 double RateControl::getPermanentRateChangeFineAmount() {
     return m_dPermanentRateChangeFine.getValue();
 }
@@ -309,7 +330,7 @@ void RateControl::slotReverseRollActivate(double v) {
 }
 
 void RateControl::slotControlFastForward(double v) {
-    //qDebug() << "slotControlFastForward(" << v << ")";
+    // qDebug() << "slotControlFastForward(" << v << ")";
     if (v > 0.0) {
         m_pRateSearch->set(4.0);
     } else {
@@ -318,7 +339,7 @@ void RateControl::slotControlFastForward(double v) {
 }
 
 void RateControl::slotControlFastBack(double v) {
-    //qDebug() << "slotControlFastBack(" << v << ")";
+    // qDebug() << "slotControlFastBack(" << v << ")";
     if (v > 0.0) {
         m_pRateSearch->set(-4.0);
     } else {
@@ -357,7 +378,7 @@ void RateControl::slotControlRatePermUpSmall(double v) {
     // Adjusts temp rate up if button pressed
     if (v > 0.0) {
         m_pRateSlider->set(m_pRateSlider->get() +
-                           m_pRateDir->get() * m_dPermanentRateChangeFine.getValue() / (100. * m_pRateRange->get()));
+                m_pRateDir->get() * m_dPermanentRateChangeFine.getValue() / (100. * m_pRateRange->get()));
         slotRateSliderChanged(m_pRateSlider->get());
     }
 }
@@ -390,10 +411,7 @@ SyncMode RateControl::getSyncMode() const {
     return syncModeFromDouble(m_syncMode.get());
 }
 
-double RateControl::calculateSpeed(double baserate, double speed, bool paused,
-                                   int iSamplesPerBuffer,
-                                   bool* pReportScratching,
-                                   bool* pReportReverse) {
+double RateControl::calculateSpeed(double baserate, double speed, bool paused, int iSamplesPerBuffer, bool* pReportScratching, bool* pReportReverse) {
     *pReportScratching = false;
     *pReportReverse = false;
 
@@ -467,8 +485,6 @@ double RateControl::calculateSpeed(double baserate, double speed, bool paused,
                 m_wrapAroundCount,
                 m_jumpPos,
                 m_targetPos);
-        // Reset count after use.
-        m_wrapAroundCount = 0;
 
         // If waveform scratch is enabled, override all other controls
         if (m_pScratchController->isEnabled()) {
@@ -484,11 +500,18 @@ double RateControl::calculateSpeed(double baserate, double speed, bool paused,
                 }
 
                 double userTweak = 0.0;
+                double cdjUserTweak = 0.0;
                 if (!*pReportScratching) {
                     // Only report user tweak if the user is not scratching.
-                    userTweak = getTempRate() + wheelFactor + jogFactor;
+                    // Inform Beat Sync of active CDJ rim bends so calcSyncAdjustment
+                    // updates m_dUserOffset instead of fighting the nudge, without
+                    // double-applying the bend rate that CDJJogController::process adds.
+                    if (m_pCDJJog && !m_pCDJBypass->toBool() && m_pCDJJog->isBending()) {
+                        cdjUserTweak = m_pCDJJog->currentBend();
+                    }
+                    userTweak = getTempRate() + wheelFactor + jogFactor + cdjUserTweak;
                 }
-                rate = m_pBpmControl->calcSyncedRate(userTweak);
+                rate = m_pBpmControl->calcSyncedRate(userTweak) - cdjUserTweak;
             }
             // If we are reversing (and not scratching,) flip the rate.  This is ok even when syncing.
             // Reverse with vinyl is only ok if absolute mode isn't on.
@@ -503,6 +526,22 @@ double RateControl::calculateSpeed(double baserate, double speed, bool paused,
             }
         }
     }
+    if (m_pCDJJog) {
+        m_pCDJJog->setVinylMode(m_pCDJVinyl->toBool());
+        rate = m_pCDJJog->process(frameInfo().currentPosition.toEngineSamplePos() / 2.0,
+                rate,
+                iSamplesPerBuffer / 2,
+                baserate,
+                frameInfo().sampleRate.toDouble(),
+                m_pCDJBypass->toBool(),
+                m_wrapAroundCount,
+                m_wrapAroundCount ? m_jumpPos.toEngineSamplePos() / 2.0 : 0,
+                m_wrapAroundCount ? m_targetPos.toEngineSamplePos() / 2.0 : 0);
+        if (m_pCDJJog->scratching()) {
+            *pReportScratching = true;
+        }
+    }
+    m_wrapAroundCount = 0;
     return rate;
 }
 
@@ -591,18 +630,15 @@ void RateControl::setRateTemp(double v) {
     }
 }
 
-void RateControl::addRateTemp(double v)
-{
+void RateControl::addRateTemp(double v) {
     setRateTemp(m_tempRateRatio + v);
 }
 
-void RateControl::subRateTemp(double v)
-{
+void RateControl::subRateTemp(double v) {
     setRateTemp(m_tempRateRatio - v);
 }
 
-void RateControl::resetRateTemp(void)
-{
+void RateControl::resetRateTemp(void) {
     setRateTemp(0.0);
 }
 
@@ -627,6 +663,8 @@ void RateControl::notifyWrapAround(mixxx::audio::FramePos triggerPos,
 
 void RateControl::notifySeek(mixxx::audio::FramePos position) {
     m_pScratchController->notifySeek(position);
+    if (m_pCDJJog)
+        m_pCDJJog->notifySeek(position.toEngineSamplePos() / 2.0);
 }
 
 void RateControl::resetPositionScratchController() {
@@ -634,4 +672,6 @@ void RateControl::resetPositionScratchController() {
     // reported on track load while scratching.
     // https://github.com/mixxxdj/mixxx/issues/15082
     m_pScratchController->reset();
+    if (m_pCDJJog)
+        m_pCDJJog->reset();
 }

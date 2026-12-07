@@ -18,6 +18,21 @@ void decrementRing(int* pIndex, int decrement, int length) {
     *pIndex = (*pIndex + length - decrement) % length;
 }
 
+// Smooth C1-continuous soft-knee limiter for DJM-900 / Rekordbox Echo feedback:
+// bit-transparent linear for |x| <= 0.9, smooth tanh knee asymptoting to +/-1.0
+// above 0.9 so high feedback never causes harsh digital clipping or runaway gain.
+inline CSAMPLE softLimitEcho(CSAMPLE x) {
+    constexpr CSAMPLE kKnee = 0.9f;
+    constexpr CSAMPLE kHeadroom = 0.1f;
+    if (x > kKnee) {
+        return kKnee + kHeadroom * std::tanh((x - kKnee) / kHeadroom);
+    }
+    if (x < -kKnee) {
+        return -kKnee - kHeadroom * std::tanh((-x - kKnee) / kHeadroom);
+    }
+    return x;
+}
+
 } // anonymous namespace
 
 // static
@@ -46,11 +61,11 @@ EffectManifestPointer EchoEffect::getManifest() {
     delay->setShortName(QObject::tr("Time"));
     delay->setDescription(QObject::tr(
             "Delay time\n"
-            "1/8 - 2 beats if tempo is detected\n"
-            "1/8 - 2 seconds if no tempo is detected"));
+            "1/8 - 4 beats if tempo is detected\n"
+            "1/8 - 4 seconds if no tempo is detected"));
     delay->setValueScaler(EffectManifestParameter::ValueScaler::Linear);
     delay->setUnitsHint(EffectManifestParameter::UnitsHint::Beats);
-    delay->setRange(0.0, 0.5, 2.0);
+    delay->setRange(0.0, 0.5, 4.0);
 
     EffectManifestParameterPointer feedback = pManifest->addParameter();
     feedback->setId("feedback_amount");
@@ -202,11 +217,12 @@ void EchoEffect::processChannel(
                 engineParameters.channelCount(),
                 pGroupState->delay_buf.size());
 
-        // Actual delays distort and saturate, so clamp the buffer here.
-        pGroupState->delay_buf[pGroupState->write_position] = SampleUtil::clampSample(
+        // Soft-limit delay feedback to prevent harsh clipping or runaway buildup
+        // while keeping normal echo tails completely clean and transparent.
+        pGroupState->delay_buf[pGroupState->write_position] = softLimitEcho(
                 pInput[i] * send_ramped +
                 bufferedSampleLeft * feedback_ramped);
-        pGroupState->delay_buf[pGroupState->write_position + 1] = SampleUtil::clampSample(
+        pGroupState->delay_buf[pGroupState->write_position + 1] = softLimitEcho(
                 pInput[i + 1] * send_ramped +
                 bufferedSampleRight * feedback_ramped);
 

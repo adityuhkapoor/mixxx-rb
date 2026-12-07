@@ -20,8 +20,12 @@ class ControllerManager;
 class VinylControlManager;
 class TrackCollectionManager;
 class Library;
+class RbCommandInbox;
 class SkinControls;
 class ControlPushButton;
+#ifdef Q_OS_MACOS
+class CoreAudioDeviceWatcher;
+#endif
 
 namespace mixxx {
 
@@ -53,6 +57,10 @@ class CoreServices : public QObject {
 
     std::shared_ptr<SoundManager> getSoundManager() const {
         return m_pSoundManager;
+    }
+
+    std::shared_ptr<EngineMixer> getEngine() const {
+        return m_pEngine;
     }
 
     std::shared_ptr<PlayerManager> getPlayerManager() const {
@@ -130,12 +138,16 @@ class CoreServices : public QObject {
     std::shared_ptr<BroadcastManager> m_pBroadcastManager;
 #endif
     std::shared_ptr<ControllerManager> m_pControllerManager;
+#ifdef Q_OS_MACOS
+    std::unique_ptr<CoreAudioDeviceWatcher> m_pCoreAudioDeviceWatcher;
+#endif
 
     std::shared_ptr<VinylControlManager> m_pVCManager;
 
     std::shared_ptr<DbConnectionPool> m_pDbConnectionPool;
     std::shared_ptr<TrackCollectionManager> m_pTrackCollectionManager;
     std::shared_ptr<Library> m_pLibrary;
+    std::unique_ptr<RbCommandInbox> m_pRbInbox;
 
     std::shared_ptr<KeyboardEventFilter> m_pKeyboardEventFilter;
     std::shared_ptr<ConfigObject<ConfigValueKbd>> m_pKbdConfig;

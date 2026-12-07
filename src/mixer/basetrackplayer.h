@@ -159,6 +159,9 @@ class BaseTrackPlayerImpl : public BaseTrackPlayer {
     std::unique_ptr<ControlObject> m_pLoadTrackFromDeck;
     std::unique_ptr<ControlObject> m_pLoadTrackFromSampler;
 
+    // Track drag hover indicator, set by DragAndDropHelper
+    std::unique_ptr<ControlObject> m_pTrackDragHover;
+
     // Track color control
     std::unique_ptr<ControlObject> m_pTrackColor;
     std::unique_ptr<ControlPushButton> m_pTrackColorPrev;

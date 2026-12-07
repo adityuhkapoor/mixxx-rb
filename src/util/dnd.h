@@ -46,6 +46,8 @@ class DragAndDropHelper final {
             const QString& group,
             UserSettingsPointer pConfig);
 
+    static void handleTrackDragLeaveEvent(const QString& group);
+
     static void handleTrackDropEvent(
             QDropEvent* pEvent,
             TrackDropTarget& target,

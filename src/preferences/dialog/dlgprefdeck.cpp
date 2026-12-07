@@ -56,9 +56,10 @@ DlgPrefDeck::DlgPrefDeck(QWidget* parent, UserSettingsPointer pConfig)
     slotNumSamplersChanged(m_pNumSamplers->get(), true);
 
     // Set default value in config file and control objects, if not present
-    // Default is "0" = Mixxx Mode
+    // Default is "1" = Pioneer CDJ / Rekordbox Mode
     int cueDefaultValue = m_pConfig->getValue(
-            ConfigKey(kControlsGroup, QStringLiteral("CueDefault")), 0);
+            ConfigKey(kControlsGroup, QStringLiteral("CueDefault")),
+            static_cast<int>(CueMode::Pioneer));
 
     // Update combo box
     ComboBoxCueMode->addItem(tr("Mixxx mode"), static_cast<int>(CueMode::Mixxx));
@@ -536,8 +537,9 @@ void DlgPrefDeck::slotResetToDefaults() {
     // Clone decks by double-tapping Load button.
     checkBoxCloneDeckOnLoadDoubleTap->setChecked(kDefaultCloneDeckOnLoad);
 
-    // Mixxx cue mode
-    ComboBoxCueMode->setCurrentIndex(0);
+    // Pioneer CDJ / Rekordbox cue mode
+    ComboBoxCueMode->setCurrentIndex(
+            cueDefaultIndexByData(static_cast<int>(CueMode::Pioneer)));
 
     // What to do if someone loads into a playing deck
     comboBoxLoadWhenDeckPlaying->setCurrentIndex(static_cast<int>(kDefaultLoadWhenDeckPlaying));

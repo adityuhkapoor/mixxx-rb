@@ -47,7 +47,7 @@ QImage drawPrerollImage(float markerLength,
     path.lineTo(p0);
     path.closeSubpath();
     QColor fillColor = color;
-    fillColor.setAlphaF(0.5f);
+    fillColor.setAlpha(20);
     painter.fillPath(path, QBrush(fillColor));
 
     painter.drawPath(path);
@@ -72,6 +72,7 @@ void WaveformRendererPreroll::setup(
         const QDomNode& node, const SkinContext& context) {
     m_color = QColor(context.selectString(node, "SignalColor"));
     m_color = WSkinColor::getCorrectColor(m_color);
+    m_color.setAlpha(60);
 }
 
 void WaveformRendererPreroll::initializeGL() {
@@ -108,7 +109,7 @@ void WaveformRendererPreroll::paintGL() {
     const int currentVSamplePosition = m_waveformRenderer->getPlayPosVSample(positionType);
     const int totalVSamples = m_waveformRenderer->getTotalVSample();
 
-    const float markerBreadth = m_waveformRenderer->getBreadth() * 0.4f;
+    const float markerBreadth = std::min(4.0f, m_waveformRenderer->getBreadth() * 0.08f);
 
     const float halfBreadth = m_waveformRenderer->getBreadth() * 0.5f;
     const float halfMarkerBreadth = markerBreadth * 0.5f;

@@ -59,6 +59,7 @@ class WOverview : public WWidget, public TrackDropTarget {
     void paintEvent(QPaintEvent* /*unused*/) override;
     void resizeEvent(QResizeEvent* /*unused*/) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
 
   private slots:
@@ -81,6 +82,9 @@ class WOverview : public WWidget, public TrackDropTarget {
     // in waveform
     bool drawNextPixmapPart();
     void drawNextPixmapPartHSV(QPainter* pPainter,
+            ConstWaveformPointer pWaveform,
+            const int nextCompletion);
+    void drawNextPixmapPartRekordbox(QPainter* pPainter,
             ConstWaveformPointer pWaveform,
             const int nextCompletion);
     void drawNextPixmapPartLMH(QPainter* pPainter,
@@ -190,6 +194,11 @@ class WOverview : public WWidget, public TrackDropTarget {
 
     QImage m_waveformSourceImage;
     QImage m_waveformImageScaled;
+    // RB: rekordbox-style overview, waveform grows up from the bottom edge and
+    // the played part is shown desaturated instead of darkened.
+    QImage m_waveformImagePlayed;
+    bool m_showMinuteTicks = false;
+    bool m_bottomAligned = false;
 
     WaveformSignalColors m_signalColors;
 

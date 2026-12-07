@@ -1,0 +1,115 @@
+/* ===== RB parity pass (2026-11-21). Generated from tools/rb_skin/rb_parity.qss =====
+   Colours sampled from rekordbox 7 pixels. Font: Arial (regular) / bold, chosen
+   by tools/rb_skin/font_match.py against rekordbox text crops (rekordbox is a
+   JUCE app; Arial scored best for list rows, digits and headers). */
+#RBDeck, #RBDeck QLabel, #RBDeck WPushButton, #RBDeck WLabel, #RBDeck WNumber, #RBDeck WJogDisplay, #RBDeck WBeatSpinBox {
+  font-family: "Arial";
+}
+#RBDeck { background-color: #1e1e1e; border: 2px solid transparent; }
+#RBDeck[highlight="1"] { border: 2px solid #f5c400; }
+#RBHeader, #RBBottom, #RBPadModeRow, #RBPadGrid { background-color: #1e1e1e; }
+#RBDeckNumberText { color: #ffffff; font-size: 8.7pt; font-weight: normal; background: transparent; border: none; qproperty-alignment: 'AlignCenter'; }
+#RBTitle { color: #ffffff; font-size: 15.5pt; font-weight: bold; padding-left: 6px; }
+#RBArtist { color: #878787; font-size: 12pt; padding-left: 6px; }
+#RBFileBpm { color: #ffffff; font-size: 12pt; padding-right: 8px; qproperty-alignment: 'AlignRight | AlignVCenter'; }
+#RBKey { color: #ffffff; font-size: 12pt; }
+#RBTimeRemain { color: #ffffff; font-size: 13.8pt; qproperty-alignment: 'AlignRight | AlignVCenter'; }
+#RBTimeElapsed { color: #878787; font-size: 13.6pt; qproperty-alignment: 'AlignLeft | AlignVCenter'; padding-left: 5px; }
+
+#RBKeySync, #RBBeatSync {
+  background-color: #282828; color: #ffffff; border: none; border-radius: 2px; font-size: 8.1pt; font-weight: bold;
+}
+#RBKeySync[displayValue="1"], #RBBeatSync[displayValue="1"] { background-color: #2d6fd6; }
+#RBMaster { background-color: #1e1e1e; color: #ffffff; border: 1px solid #5a5a5a; border-radius: 3px; font-size: 8.1pt; font-weight: bold; }
+#RBMaster[displayValue="1"], #RBMaster[displayValue="2"] { background-color: #1e1e1e; border: 1px solid #3b7bd8; }
+#RBSemiDown, #RBSemiUp { background: transparent; border: none; color: #bdbdbd; font-size: 15px; }
+#RBSemiDown[pressed="true"], #RBSemiUp[pressed="true"] { color: #ffffff; }
+#RBKeyNow { color: #bdbdbd; font-size: 10.3pt; font-weight: bold; qproperty-alignment: 'AlignCenter'; }
+#RBKeyShift { color: #bdbdbd; font-size: 10.3pt; font-weight: bold; qproperty-alignment: 'AlignCenter'; }
+
+#RBOverview { background-color: #000000; border: none; }
+
+WPushButton#RBPad {
+  background-color: #0f0f0f; color: #5c5c5c; border: none; border-radius: 0px;
+  margin: 1px; font-size: 11px; padding: 3px 5px;
+}
+WPushButton#RBPad[displayValue="1"], WPushButton#RBPad[displayValue="2"] { color: #ffffff; font-weight: bold; }
+#RBPadMode { color: #ffffff; font-size: 11px; font-weight: bold; background: transparent; padding: 0 6px; margin: 0; }
+
+#RBLoopSize { font-size: 12.6pt; font-weight: bold; color: #ffffff; background-color: #282828; border: none; border-radius: 2px; }
+#RBJumpBack, #RBJumpFwd { background-color: transparent; color: #ffffff; border: none; font-size: 18px; margin: 2px; }
+#RBJumpBack[pressed="true"], #RBJumpFwd[pressed="true"] { color: #2d6fd6; }
+#RBLoopAuto, #RBReloop { background-color: #282828; color: #ffffff; border: none; border-radius: 2px; font-size: 8.4pt; font-weight: bold; }
+#RBLoopAuto[displayValue="1"], #RBReloop[displayValue="1"] { background-color: #2d6fd6; }
+
+#RBIntLabel { color: #ffffff; font-size: 8.4pt; font-weight: bold; qproperty-alignment: 'AlignCenter'; }
+#RBCue {
+  background-color: #1e1e1e; color: #ffffff; border: 2px solid #c98a1e; border-radius: 21px;
+  font-size: 11px; font-weight: bold; margin: 0px;
+}
+#RBCue[displayValue="1"] { background-color: #1e1e1e; border-color: #ffb21e; color: #ffffff; }
+#RBPlay {
+  background-color: #1e1e1e; color: #2d7d34; border: 2px solid #23602a; border-radius: 21px; font-size: 14px; margin: 0px;
+}
+#RBPlay[displayValue="1"] { background-color: #1e1e1e; border-color: #3ccf4e; color: #3ccf4e; }
+
+#RBSlip, #RBQuant, #RBKeylock { background-color: transparent; color: #ffffff; border: none; border-radius: 2px; font-size: 8.4pt; font-weight: bold; }
+#RBSlip[displayValue="1"] { color: #ff9b1e; }
+#RBQuant[displayValue="1"], #RBKeylock[displayValue="1"] { background-color: #2d6fd6; color: #ffffff; }
+
+WJogDisplay#RBJogDisplay {
+  qproperty-showTimes: false; qproperty-discColor: #000000; qproperty-ringTrackColor: #ffffff;
+  qproperty-ringColor: #2d6fd6; qproperty-textColor: #e0e0e0; qproperty-subTextColor: #e04444;
+  qproperty-cueMarkerColor: #d9302c; qproperty-markerColor: #1e1e1e; background: transparent;
+}
+
+/* ----- Library: rekordbox browser ----- */
+WTrackTableView, WLibrarySidebar, WLibraryTextBrowser {
+  font-family: "Arial"; font-size: 10.7pt;
+  background-color: #1e1e1e; alternate-background-color: #0f0f0f; color: #f2f2f2;
+  selection-color: #ffffff; selection-background-color: #314b67; border: none;
+}
+WTrackTableView { gridline-color: #1e1e1e; qproperty-trackPlayedColor: #3ecf5b; }
+WLibrarySidebar::item:selected, WTrackTableView::item:selected { background-color: #314b67; color: #ffffff; }
+WTrackTableView::item:!selected:focus { background-color: #1e1e1e; outline: 1px solid #3d6a99; }
+WTrackTableView:focus, WLibrarySidebar:focus { border: none; }
+WTrackTableViewHeader, WTrackTableViewHeader::section {
+  font-family: "Arial"; font-size: 10pt; color: #f2f2f2;
+  background-color: #1e1e1e; border: none; border-right: 1px solid #282828; border-bottom: 1px solid #282828;
+  padding: 1px 4px;
+}
+WLibrarySidebar { background-color: #1e1e1e; font-size: 10pt; }
+WSearchLineEdit { font-family: "Arial"; font-size: 12px; background-color: #282828; color: #ffffff;
+  border: none; border-radius: 3px; }
+
+/* ----- Pad modes (hot cue / beat loop / beat jump / sampler) ----- */
+WPushButton#RBPad { font-size: 10.2pt; color: #646464; background-color: #0f0f0f; }
+WPushButton#RBLoopPad, WPushButton#RBSamplerPad {
+  background-color: #0f0f0f; color: #ffffff; border: 1px solid #0f0f0f; margin: 1px; font-size: 16px;
+}
+WPushButton#RBLoopPad[displayValue="1"] { border: 1px solid #3b7bd8; }
+WPushButton#RBSamplerPad { font-size: 13px; color: #6a6a6a; }
+WPushButton#RBSamplerPad[displayValue="1"] { color: #ffffff; background-color: #1b2a3c; }
+#RBJumpPair { background-color: #0f0f0f; margin: 1px; }
+WPushButton#RBJumpArrowRed, WPushButton#RBJumpArrowOrange {
+  background-color: #0f0f0f; border: none; font-size: 13px;
+}
+WPushButton#RBJumpArrowRed { color: #e0332a; }
+WPushButton#RBJumpArrowOrange { color: #e07a2a; }
+WPushButton#RBJumpArrowRed[pressed="true"], WPushButton#RBJumpArrowOrange[pressed="true"] { background-color: #1b2a3c; }
+#RBJumpNum { color: #ffffff; font-size: 16px; qproperty-alignment: 'AlignCenter'; background-color: #0f0f0f; }
+#RBPadBlank { background-color: #0f0f0f; margin: 1px; }
+WPushButton#RBPadModeButton {
+  background-color: #282828; color: #ffffff; border: none; border-radius: 2px;
+  font-size: 8.3pt; font-weight: bold; margin: 3px 0 1px 0;
+}
+#RBLoopSize { color: #ffffff; }
+
+/* Explicit weights: inherited LateNight rules force bold on several widgets;
+   rekordbox draws these in Arial Regular (verified with font_match.py). */
+#RBTimeRemain, #RBTimeElapsed, #RBArtist, #RBFileBpm, #RBKey, #RBDeckNumberText,
+WPushButton#RBPad, WPushButton#RBSamplerPad, #RBJumpNum, WPushButton#RBLoopPad,
+WTrackTableViewHeader, WTrackTableViewHeader::section, WLibrarySidebar, WTrackTableView {
+  font-weight: normal;
+}
+#RBTimeRemain { min-width: 60px; }

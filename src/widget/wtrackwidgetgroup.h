@@ -30,6 +30,7 @@ class WTrackWidgetGroup : public WWidgetGroup, public TrackDropTarget {
 
   protected:
     void paintEvent(QPaintEvent* pe) override;
+    void resizeEvent(QResizeEvent* event) override;
     void contextMenuEvent(QContextMenuEvent* event) override;
 
   private slots:
@@ -37,10 +38,12 @@ class WTrackWidgetGroup : public WWidgetGroup, public TrackDropTarget {
 
   private:
     void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
 
+    void setDropBorderVisible(bool visible);
     void updateColor();
 
     void ensureTrackMenuIsCreated();
@@ -52,6 +55,7 @@ class WTrackWidgetGroup : public WWidgetGroup, public TrackDropTarget {
     QColor m_trackColor;
     int m_trackColorAlpha;
     const bool m_isMainDeck;
+    QWidget* m_pDropBorderOverlay = nullptr;
 
     parented_ptr<WTrackMenu> m_pTrackMenu;
 };

@@ -1,9 +1,13 @@
 #include "controllerscriptinterfacelegacy.h"
 
+#include <QThread>
+#include <algorithm>
+
 #include "control/controlobject.h"
 #include "control/controlobjectscript.h"
 #include "controllers/scripting/legacy/controllerscriptenginelegacy.h"
 #include "controllers/scripting/legacy/scriptconnectionjsproxy.h"
+#include "engine/cdjjogcontroller.h"
 #include "mixer/playermanager.h"
 #include "moc_controllerscriptinterfacelegacy.cpp"
 #include "util/fpclassify.h"
@@ -50,6 +54,8 @@ ControllerScriptInterfaceLegacy::ControllerScriptInterfaceLegacy(
 }
 
 ControllerScriptInterfaceLegacy::~ControllerScriptInterfaceLegacy() {
+    for (int deck = 1; deck <= 16; ++deck)
+        cdjJogReset(deck);
     // Stop all timers
     const auto timerIds = m_timers.keys();
     for (const int timerId : timerIds) {
@@ -147,7 +153,7 @@ void ControllerScriptInterfaceLegacy::setValue(
     if (util_isnan(newValue)) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Script tried setting (%1, %2) to NotANumber (NaN)")
-                                                       .arg(group, name));
+                        .arg(group, name));
         return;
     }
 
@@ -180,7 +186,7 @@ void ControllerScriptInterfaceLegacy::setParameter(
     if (util_isnan(newParameter)) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Script tried setting (%1, %2) to NotANumber (NaN)")
-                                                       .arg(group, name));
+                        .arg(group, name));
         return;
     }
 
@@ -200,7 +206,7 @@ double ControllerScriptInterfaceLegacy::getParameterForValue(
     if (util_isnan(value)) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Script tried setting (%1, %2) to NotANumber (NaN)")
-                                                       .arg(group, name));
+                        .arg(group, name));
         return 0.0;
     }
 
@@ -284,7 +290,7 @@ QJSValue ControllerScriptInterfaceLegacy::makeConnectionInternal(
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Tried to connect (%1, %2) to an invalid callback. Make sure "
                 "that your code contains no syntax errors.")
-                                                       .arg(group, name));
+                        .arg(group, name));
         return QJSValue();
     }
 
@@ -327,8 +333,8 @@ void ControllerScriptInterfaceLegacy::triggerScriptConnection(
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Script tried to trigger (%1, %2) which is non-existent.")
-                                                       .arg(connection.key.group,
-                                                               connection.key.item));
+                        .arg(connection.key.group,
+                                connection.key.item));
         return;
     }
 
@@ -350,7 +356,7 @@ QJSValue ControllerScriptInterfaceLegacy::connectControl(const QString& group,
     m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
             "Script tried to connect to (%1, %2) using `connectControl` which "
             "is deprecated. Use `makeConnection` instead!")
-                                                   .arg(group, name));
+                    .arg(group, name));
 
     // The passedCallback may or may not actually be a function, so when
     // the actual callback function is found, store it in this variable.
@@ -469,7 +475,7 @@ void ControllerScriptInterfaceLegacy::trigger(const QString& group, const QStrin
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Script tried to trigger (%1, %2) which is non-existent.")
-                                                       .arg(group, name));
+                        .arg(group, name));
         return;
     }
     coScript->emitValueChanged();
@@ -532,7 +538,7 @@ void ControllerScriptInterfaceLegacy::stopTimer(int timerId) {
     if (!m_timers.contains(timerId)) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Tried to kill Timer \"%1\" that does not exist")
-                                                       .arg(timerId));
+                        .arg(timerId));
         return;
     }
     qCDebug(m_logger) << "Killing timer:" << timerId;
@@ -663,7 +669,7 @@ void ControllerScriptInterfaceLegacy::scratchEnable(int deck,
         bool ramp) {
     // If we're already scratching this deck, override that with this request
     if (static_cast<bool>(m_dx[deck])) {
-        //qCDebug(m_logger) << "Already scratching deck" << deck << ". Overriding.";
+        // qCDebug(m_logger) << "Already scratching deck" << deck << ". Overriding.";
         int timerId = m_scratchTimers.key(deck);
         stopScratchTimer(timerId);
     }
@@ -766,7 +772,7 @@ void ControllerScriptInterfaceLegacy::scratchProcess(int timerId) {
 #endif
         filter->observation(m_rampTo[deck] * m_rampFactor[deck]);
         // Once this code path is run, latch so it always runs until reset
-        //m_lastMovement[deck] += mixxx::Duration::fromSeconds(1);
+        // m_lastMovement[deck] += mixxx::Duration::fromSeconds(1);
     } else if (m_softStartActive[deck]) {
 #if SCRATCH_DEBUG_OUTPUT
         qDebug() << "     softStart";
@@ -1031,4 +1037,56 @@ void ControllerScriptInterfaceLegacy::softStart(int deck, bool activate, double 
 
     // activate the ramping in scratchProcess()
     m_ramp[deck] = true;
+}
+
+void ControllerScriptInterfaceLegacy::cdjJogTouch(int deck, bool touched, bool shift) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    auto* jog = CDJJogController::forDeck(deck);
+    if (!jog)
+        return;
+    const QString group = PlayerManager::groupForDeck(deck - 1);
+    if (getValue(group, "cdj_jog_bypass") > 0) {
+        if (touched)
+            scratchEnable(deck, 720, 100.0 / 3.0, 0, 0);
+        else
+            scratchDisable(deck);
+        return;
+    }
+    jog->enqueue(touched ? CDJJogController::TouchDown : CDJJogController::TouchUp,
+            0,
+            shift,
+            mixxx::Time::elapsed().toIntegerMicros());
+}
+
+void ControllerScriptInterfaceLegacy::cdjJogTurn(int deck, int ticks, bool platter, bool shift) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    auto* jog = CDJJogController::forDeck(deck);
+    if (!jog)
+        return;
+    const QString group = PlayerManager::groupForDeck(deck - 1);
+    if (getValue(group, "cdj_jog_bypass") > 0) {
+        if (platter && getValue(group, "scratch2_enable") > 0)
+            scratchTick(deck, ticks);
+        else
+            setValue(group, "jog", ticks * (shift ? 16 : 1));
+        return;
+    }
+    jog->enqueue(shift ? CDJJogController::ShiftSearch : platter ? CDJJogController::PlatterTurn
+                                                                 : CDJJogController::RimTurn,
+            static_cast<int16_t>(std::clamp(ticks, -32768, 32767)),
+            0,
+            mixxx::Time::elapsed().toIntegerMicros());
+}
+
+void ControllerScriptInterfaceLegacy::cdjJogSetVinylMode(int deck, bool enabled) {
+    Q_ASSERT(QThread::currentThread() == thread());
+    if (auto* jog = CDJJogController::forDeck(deck)) {
+        setValue(PlayerManager::groupForDeck(deck - 1), "cdj_jog_vinyl_mode", enabled);
+        jog->enqueue(CDJJogController::SetVinylMode, 0, enabled, mixxx::Time::elapsed().toIntegerMicros());
+    }
+}
+
+void ControllerScriptInterfaceLegacy::cdjJogReset(int deck) {
+    if (auto* jog = CDJJogController::forDeck(deck))
+        jog->invalidateSession();
 }

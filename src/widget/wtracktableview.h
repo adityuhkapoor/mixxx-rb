@@ -8,6 +8,7 @@
 #include "library/dao/playlistdao.h"
 #include "library/trackmodel.h" // Can't forward declare enums
 #include "preferences/usersettings.h"
+#include "track/keyutils.h"
 #include "util/duration.h"
 #include "util/parented_ptr.h"
 #include "widget/wlibrarytableview.h"
@@ -100,6 +101,17 @@ class WTrackTableView : public WLibraryTableView {
         return m_trackMissingColor;
     }
 
+    int keyColumn() const {
+        return m_keyColumn;
+    }
+    mixxx::track::io::key::ChromaticKey activeDeckKey() const {
+        return m_activeDeckKey;
+    }
+    static bool isKeyCompatible(
+            mixxx::track::io::key::ChromaticKey activeKey,
+            mixxx::track::io::key::ChromaticKey candidateKey);
+    bool isKeyCompatibleWithActiveDeck(mixxx::track::io::key::ChromaticKey key) const;
+
   signals:
     void trackMenuVisible(bool visible);
     void focusBorderColorChanged(QColor col);
@@ -135,6 +147,7 @@ class WTrackTableView : public WLibraryTableView {
 
     void slotSortingChanged(int headerSection, Qt::SortOrder order);
     void keyNotationChanged();
+    void slotActiveDeckKeyChanged();
 
   protected:
     QString getModelStateKey() const override;
@@ -143,7 +156,11 @@ class WTrackTableView : public WLibraryTableView {
     void addToAutoDJ(PlaylistDAO::AutoDJSendLoc loc);
     void dragMoveEvent(QDragMoveEvent * event) override;
     void dragEnterEvent(QDragEnterEvent * event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
     void dropEvent(QDropEvent * event) override;
+    void paintEvent(QPaintEvent* event) override;
+    void updateDragTargetLine(const QPoint& pos);
+    void clearDragTargetLine();
 
     void enableCachedOnly();
     void selectionChanged(const QItemSelection &selected,
@@ -188,4 +205,16 @@ class WTrackTableView : public WLibraryTableView {
     ControlProxy* m_pKeyNotation;
     ControlProxy* m_pSortColumn;
     ControlProxy* m_pSortOrder;
+    ControlProxy* m_pDeck1Play;
+    ControlProxy* m_pDeck1Key;
+    ControlProxy* m_pDeck1Leader;
+    ControlProxy* m_pDeck1Volume;
+    ControlProxy* m_pDeck2Play;
+    ControlProxy* m_pDeck2Key;
+    ControlProxy* m_pDeck2Leader;
+    ControlProxy* m_pDeck2Volume;
+    ControlProxy* m_pCrossfader;
+    mixxx::track::io::key::ChromaticKey m_activeDeckKey;
+    int m_keyColumn;
+    int m_dragTargetLineY;
 };

@@ -1,3 +1,4 @@
+#include "library/rekordbox/anlzbeatgrid.h"
 #include "library/rekordbox/rekordboxfeature.h"
 
 #include <mp3guessenc.h>
@@ -894,23 +895,26 @@ void readAnalyze(TrackPointer track,
     for (const auto& section : *anlz.sections()) {
         switch (section->fourcc()) {
         case rekordbox_anlz_t::SECTION_TAGS_BEAT_GRID: {
-            if (!ignoreCues) {
-                break;
-            }
-
+            // DAT carries PQTZ even when it is also our cue fallback.
             auto* beatGridTag =
                     static_cast<rekordbox_anlz_t::beat_grid_tag_t*>(
                             section->body());
 
-            QVector<mixxx::audio::FramePos> beats;
-
+            std::vector<double> positions;
             for (const auto& beat : *beatGridTag->beats()) {
-                int time = static_cast<int>(beat->time()) - timingOffset;
-                // Ensure no offset times are less than 1
-                if (time < 1) {
-                    time = 1;
-                }
-                beats << mixxx::audio::FramePos(sampleRateKhz * static_cast<double>(time));
+                // Keep decoder offsets in the same domain as cues. Do not clamp
+                // beats to 1ms: that collapses distinct preroll beats together.
+                const double time = static_cast<double>(beat->time()) - timingOffset;
+                positions.push_back(sampleRateKhz * time);
+            }
+            if (positions.size() < 2) {
+                break;
+            }
+            mixxx::rekordbox::alignAnlzDownbeat(&positions,
+                    beatGridTag->beats()->front()->beat_number());
+            QVector<mixxx::audio::FramePos> beats;
+            for (double position : positions) {
+                beats << mixxx::audio::FramePos(position);
             }
 
             const auto pBeats = mixxx::Beats::fromBeatPositions(

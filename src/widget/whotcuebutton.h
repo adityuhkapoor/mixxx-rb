@@ -28,6 +28,7 @@ class WHotcueButton : public WPushButton {
     void mousePressEvent(QMouseEvent* e) override;
     void mouseReleaseEvent(QMouseEvent* e) override;
     void restyleAndRepaint() override;
+    void paintEvent(QPaintEvent* e) override;
 
   private slots:
     void slotColorChanged(double color);
@@ -48,4 +49,18 @@ class WHotcueButton : public WPushButton {
     bool m_bCueColorIsLight;
     bool m_bCueColorIsDark;
     QString m_type;
+
+    // Custom display mode configured via <DisplayMode> (rekordbox_row,
+    // rekordbox_pad, serato_pad), <RekordboxRowStyle>, or <RekordboxStyle>.
+    enum class DisplayMode {
+        Default,
+        RekordboxPad,
+        RekordboxRow,
+        SeratoPad,
+    };
+
+    DisplayMode m_displayMode = DisplayMode::Default;
+    QColor m_cueColor;
+    parented_ptr<ControlProxy> m_pCoPosition;
+    parented_ptr<ControlProxy> m_pCoSampleRate;
 };

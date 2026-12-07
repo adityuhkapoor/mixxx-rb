@@ -27,6 +27,7 @@
 #include "wskincolor.h"
 
 namespace {
+constexpr qreal kRbOverviewHeadroom = 0.24;
 // Horizontal and vertical margin around the widget where we accept play pos dragging.
 constexpr int kDragOutsideLimitX = 100;
 constexpr int kDragOutsideLimitY = 50;
@@ -127,6 +128,8 @@ void WOverview::setup(const QDomNode& node, const SkinContext& context) {
     m_playPosColor = m_signalColors.getPlayPosColor();
     m_passthroughOverlayColor = m_signalColors.getPassthroughOverlayColor();
     m_playedOverlayColor = m_signalColors.getPlayedOverlayColor();
+    m_showMinuteTicks = context.selectBool(node, QStringLiteral("ShowMinuteTicks"), false);
+    m_bottomAligned = context.selectBool(node, QStringLiteral("BottomAligned"), false);
     m_lowColor = m_signalColors.getLowColor();
     m_dimBrightThreshold = m_signalColors.getDimBrightThreshold();
 
@@ -487,28 +490,22 @@ void WOverview::receiveCuesUpdated() {
 
 void WOverview::mouseMoveEvent(QMouseEvent* e) {
     if (m_bLeftClickDragging) {
-        if (isPosInAllowedPosDragZone(e->pos())) {
-            m_bTimeRulerActive = true;
-            m_timeRulerPos = e->pos();
-            unsetCursor();
-        } else {
-            // Remove the time ruler to indicate dragging position is invalid,
-            // don't abort dragging!
-            m_iPickupPos = m_iPlayPos;
-            m_bTimeRulerActive = false;
-
-            setCursor(Qt::ForbiddenCursor);
-            // Remember to restore cursor everywhere where we cancel dragging.
-            // Update immediately.
-            update();
-            return;
-        }
-
+        // Rekordbox 7 parity: continuous live needle-drop scrubbing while dragging
+        // (never abort with ForbiddenCursor when cursor drifts above/below thin bar)
+        m_bTimeRulerActive = true;
+        unsetCursor();
         if (m_orientation == Qt::Horizontal) {
             m_iPickupPos = math_clamp(e->pos().x(), 0, width() - 1);
         } else {
             m_iPickupPos = math_clamp(e->pos().y(), 0, height() - 1);
         }
+        m_iPlayPos = m_iPickupPos;
+        double dValue = positionToValue(m_iPickupPos);
+        setControlParameterUp(dValue);
+        m_timeRulerPos.setX(math_clamp(e->pos().x(), 0, width()));
+        m_timeRulerPos.setY(math_clamp(e->pos().y(), 0, height()));
+        update();
+        return;
     }
 
     // Do not activate cue hovering while right click is held down and the
@@ -542,18 +539,10 @@ void WOverview::mouseReleaseEvent(QMouseEvent* e) {
     if (e->button() == Qt::LeftButton) {
         if (m_bLeftClickDragging) {
             unsetCursor();
-            if (isPosInAllowedPosDragZone(e->pos())) {
-                m_iPlayPos = m_iPickupPos;
-                double dValue = positionToValue(m_iPickupPos);
-                setControlParameterUp(dValue);
-                m_bLeftClickDragging = false;
-            } else {
-                // Abort dragging if we are way outside the widget.
-                m_iPickupPos = m_iPlayPos;
-                m_bLeftClickDragging = false;
-                m_bTimeRulerActive = false;
-                return;
-            }
+            m_iPlayPos = m_iPickupPos;
+            double dValue = positionToValue(m_iPickupPos);
+            setControlParameterUp(dValue);
+            m_bLeftClickDragging = false;
         }
         m_bTimeRulerActive = false;
     } else if (e->button() == Qt::RightButton) {
@@ -589,9 +578,14 @@ void WOverview::mousePressEvent(QMouseEvent* e) {
             setControlParameterUp(dValue);
             m_bLeftClickDragging = false;
         } else {
+            // Rekordbox 7 parity: instant needle-drop seek on mouse-down + live drag scrubbing
+            m_iPlayPos = m_iPickupPos;
+            double dValue = positionToValue(m_iPickupPos);
+            setControlParameterUp(dValue);
             m_bLeftClickDragging = true;
             m_bTimeRulerActive = true;
             m_timeRulerPos = e->pos();
+            update();
         }
     } else if (e->button() == Qt::RightButton) {
         if (m_bLeftClickDragging) {
@@ -682,6 +676,26 @@ void WOverview::paintEvent(QPaintEvent* pEvent) {
             drawRangeMarks(&painter, offset, gain);
             drawMarks(&painter, offset, gain);
             drawPickupPosition(&painter);
+            // Bottom lane is separate from the top-aligned cue labels.
+            // Suppress ticks while the interactive time ruler is visible.
+            if (m_showMinuteTicks && m_bottomAligned &&
+                    m_orientation == Qt::Horizontal && !m_bTimeRulerActive) {
+                const double seconds = samplePositionToSeconds(trackSamples);
+                QFont f = painter.font();
+                f.setPixelSize(9);
+                painter.save();
+                painter.setFont(f);
+                painter.setPen(QColor("#777777"));
+                double last = -40;
+                for (int minute = 1; minute * 60 < seconds; ++minute) {
+                    const double x = minute * 60 / seconds * (width()-2) + 1;
+                    if (x - last < 30 || x > width()-24) continue;
+                    painter.drawLine(QPointF(x, height()-13), QPointF(x, height()-10));
+                    painter.drawText(QPointF(x+2, height()-2), QString("%1m").arg(minute));
+                    last = x;
+                }
+                painter.restore();
+            }
             drawTimeRuler(&painter);
             drawMarkLabels(&painter, offset, gain);
         }
@@ -706,6 +720,9 @@ void WOverview::drawEndOfTrackBackground(QPainter* pPainter) {
 }
 
 void WOverview::drawAxis(QPainter* pPainter) {
+    if (m_bottomAligned) {
+        return; // no centre line in the rekordbox-style overview
+    }
     PainterScope painterScope(pPainter);
     pPainter->setPen(QPen(m_axesColor, m_scaleFactor));
     if (m_orientation == Qt::Horizontal) {
@@ -735,6 +752,16 @@ void WOverview::drawWaveformPixmap(QPainter* pPainter) {
                     m_waveformSourceImage.width(),
                     m_waveformSourceImage.height() -
                             2 * static_cast<int>(diffGain));
+            if (m_bottomAligned) {
+                // Anchor exact bottom at centre line (halfH) and clamp topY >= 0
+                // so visualGain < 1.0 never pads negative-y empty space or squishes peaks.
+                const int halfH = m_waveformSourceImage.height() / 2;
+                const int rawTop = (m_pixmapDone && m_waveformPeak > 10.f)
+                        ? static_cast<int>(halfH - m_waveformPeak * 1.05f)
+                        : static_cast<int>(diffGain);
+                const int topY = math_clamp(rawTop, 0, halfH - 20);
+                sourceRect = QRect(0, topY, m_waveformSourceImage.width(), halfH - topY);
+            }
             QImage croppedImage = m_waveformSourceImage.copy(sourceRect);
             if (m_orientation == Qt::Vertical) {
                 // Rotate pixmap
@@ -743,14 +770,44 @@ void WOverview::drawWaveformPixmap(QPainter* pPainter) {
             m_waveformImageScaled = croppedImage.scaled(size() * m_devicePixelRatio,
                     Qt::IgnoreAspectRatio,
                     Qt::SmoothTransformation);
+            if (m_bottomAligned) {
+                // Desaturated copy for the already-played part.
+                m_waveformImagePlayed = m_waveformImageScaled.convertToFormat(
+                        QImage::Format_ARGB32_Premultiplied);
+                for (int y = 0; y < m_waveformImagePlayed.height(); ++y) {
+                    auto* line = reinterpret_cast<QRgb*>(m_waveformImagePlayed.scanLine(y));
+                    for (int x = 0; x < m_waveformImagePlayed.width(); ++x) {
+                        const QRgb px = line[x];
+                        const int g = qGray(px) * 3 / 5;
+                        line[x] = qRgba(g, g, g, qAlpha(px));
+                    }
+                }
+            }
             m_diffGain = diffGain;
         }
 
-        pPainter->drawImage(rect(), m_waveformImageScaled);
+        if (m_bottomAligned && m_orientation == Qt::Horizontal) {
+            // rekordbox keeps ~40% headroom above the overview peaks.
+            pPainter->drawImage(QRectF(0, height() * kRbOverviewHeadroom,
+                                        width(), height() * (1.0 - kRbOverviewHeadroom)),
+                    m_waveformImageScaled);
+        } else {
+            pPainter->drawImage(rect(), m_waveformImageScaled);
+        }
     }
 }
 
 void WOverview::drawPlayedOverlay(QPainter* pPainter) {
+    if (m_bottomAligned && m_orientation == Qt::Horizontal &&
+            !m_waveformImagePlayed.isNull() && m_iPlayPos > 0) {
+        const qreal dpr = m_waveformImagePlayed.width() / static_cast<qreal>(width());
+        pPainter->fillRect(QRectF(0, 0, m_iPlayPos, height()), m_backgroundColor);
+        pPainter->drawImage(QRectF(0, height() * kRbOverviewHeadroom,
+                                    m_iPlayPos, height() * (1.0 - kRbOverviewHeadroom)),
+                m_waveformImagePlayed,
+                QRectF(0, 0, m_iPlayPos * dpr, m_waveformImagePlayed.height()));
+        return;
+    }
     // Overlay the played part of the overview-waveform with a skin defined color
     if (!m_waveformSourceImage.isNull() && m_playedOverlayColor.alpha() > 0) {
         if (m_orientation == Qt::Vertical) {
@@ -1339,7 +1396,9 @@ bool WOverview::drawNextPixmapPart() {
     QPainter painter(&m_waveformSourceImage);
     painter.translate(0.0, static_cast<double>(m_waveformSourceImage.height()) / 2.0);
 
-    if (m_type == Type::Filtered) {
+    if (m_bottomAligned) {
+        drawNextPixmapPartRekordbox(&painter, pWaveform, nextCompletion);
+    } else if (m_type == Type::Filtered) {
         drawNextPixmapPartLMH(&painter, pWaveform, nextCompletion);
     } else if (m_type == Type::HSV) {
         drawNextPixmapPartHSV(&painter, pWaveform, nextCompletion);
@@ -1489,6 +1548,44 @@ void WOverview::drawNextPixmapPartLMH(QPainter* pPainter,
     m_actualCompletion = nextCompletion;
 }
 
+void WOverview::drawNextPixmapPartRekordbox(QPainter* pPainter,
+        ConstWaveformPointer pWaveform,
+        const int nextCompletion) {
+    // rekordbox "3Band" overview: bottom-anchored cumulative layers
+    // (white = low+mid+high, amber = low+mid, blue = low).
+    DEBUG_ASSERT(!m_waveformSourceImage.isNull());
+    const QPen lowPen(QBrush(m_signalColors.getLowColor()), 1);
+    const QPen midPen(QBrush(m_signalColors.getMidColor()), 1);
+    const QPen highPen(QBrush(m_signalColors.getHighColor()), 1);
+    for (int i = m_actualCompletion; i < nextCompletion; i += 2) {
+        const int x = i / 2;
+        for (int side = 0; side < 2; ++side) {
+            // Rekordbox 7 3-Band overview: cumulative heights (deep blue low base,
+            // warm amber-gold mid body, crisp white high crests), drawn high first, low last.
+            const float low = pWaveform->getLow(i + side) * 0.45f;
+            const float mid = pWaveform->getMid(i + side) * 0.36f;
+            const float high = pWaveform->getHigh(i + side) * 0.24f;
+            const float all = std::min(255.f, (low + mid + high) * 1.70f);
+            const float sum = low + mid + high;
+            if (sum <= 0.f || all <= 0.f) {
+                continue;
+            }
+            m_waveformPeak = std::max(m_waveformPeak, all);
+            const int sign = side == 0 ? -1 : 1;
+            const int hAll = static_cast<int>(all);
+            const int hLowMid = static_cast<int>(all * (low + mid) / sum);
+            const int hLow = static_cast<int>(all * low / sum);
+            pPainter->setPen(highPen);
+            pPainter->drawLine(QPoint(x, 0), QPoint(x, sign * hAll));
+            pPainter->setPen(midPen);
+            pPainter->drawLine(QPoint(x, 0), QPoint(x, sign * hLowMid));
+            pPainter->setPen(lowPen);
+            pPainter->drawLine(QPoint(x, 0), QPoint(x, sign * hLow));
+        }
+    }
+    m_actualCompletion = nextCompletion;
+}
+
 void WOverview::drawNextPixmapPartRGB(QPainter* pPainter,
         ConstWaveformPointer pWaveform,
         const int nextCompletion) {
@@ -1623,6 +1720,11 @@ void WOverview::resizeEvent(QResizeEvent* pEvent) {
 
 void WOverview::dragEnterEvent(QDragEnterEvent* pEvent) {
     DragAndDropHelper::handleTrackDragEnterEvent(pEvent, m_group, m_pConfig);
+}
+
+void WOverview::dragLeaveEvent(QDragLeaveEvent* pEvent) {
+    DragAndDropHelper::handleTrackDragLeaveEvent(m_group);
+    WWidget::dragLeaveEvent(pEvent);
 }
 
 void WOverview::dropEvent(QDropEvent* pEvent) {

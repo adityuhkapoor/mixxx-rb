@@ -27,6 +27,7 @@ class EngineEffectsManager;
 class EngineSync;
 class EngineTalkoverDucking;
 class EngineDelay;
+class AiAutomixPlanControl;
 
 // The number of channels to pre-allocate in various structures in the
 // engine. Prevents memory allocation in EngineMixer::addChannel.
@@ -101,6 +102,10 @@ class EngineMixer : public QObject, public AudioSource {
 
     EngineSideChain* getSideChain() const {
         return m_pEngineSideChain;
+    }
+
+    AiAutomixPlanControl* getAiAutomixPlanControl() const {
+        return m_pAiAutomixPlanControl.get();
     }
 
     CSAMPLE_GAIN getMainGain(int channelIndex) const;
@@ -340,6 +345,8 @@ class EngineMixer : public QObject, public AudioSource {
     // Mix two Mono channels. This is useful for outdoor gigs
     ControlObject* m_pMainMonoMixdown;
     ControlObject* m_pMicMonitorMode;
+
+    std::unique_ptr<AiAutomixPlanControl> m_pAiAutomixPlanControl;
 
     volatile bool m_bBusOutputConnected[3];
     bool m_bExternalRecordBroadcastInputConnected;

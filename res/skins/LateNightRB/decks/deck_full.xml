@@ -1,0 +1,748 @@
+<!-- rekordbox-style full deck (LateNightRB). Original kept in deck_full_orig.xml -->
+<Template>
+  <WidgetGroup>
+    <ObjectName>DeckContainer</ObjectName>
+    <Layout>horizontal</Layout>
+    <SizePolicy>me,min</SizePolicy>
+    <Children>
+      <TrackWidgetGroup>
+        <ObjectName>RBDeck</ObjectName>
+        <Layout>vertical</Layout>
+        <SizePolicy>me,min</SizePolicy>
+        <Group><Variable name="Group"/></Group>
+        <TrackColorAlpha>0</TrackColorAlpha>
+        <Children>
+
+          <WidgetGroup>
+            <ObjectName>RBDropZone</ObjectName>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,min</SizePolicy>
+            <Children>
+          <!-- ===== Header: cover | title / artist bpm key | time | key sync, sync, master ===== -->
+          <WidgetGroup>
+            <ObjectName>RBHeader</ObjectName>
+            <Layout>horizontal</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <MinimumSize>100,46</MinimumSize>
+            <MaximumSize>,46</MaximumSize>
+            <Children>
+              <WidgetGroup>
+                <ObjectName>RBDeckNumber</ObjectName>
+                <Layout>vertical</Layout>
+                <Size>14f,40f</Size>
+                <Children>
+                  <Label><ObjectName>RBDeckNumberText</ObjectName><Size>14f,14f</Size><Text><Variable name="ChanNum"/></Text></Label>
+                </Children>
+              </WidgetGroup>
+              <WidgetGroup>
+                <ObjectName>RBCover</ObjectName>
+                <Layout>horizontal</Layout>
+                <Size>40f,40f</Size>
+                <Children>
+                  <CoverArt>
+                    <TooltipId>coverart</TooltipId>
+                    <Size>40f,40f</Size>
+                    <Group><Variable name="Group"/></Group>
+                    <DefaultCover>skin:<Variable name="StyleScheme"/>/style/cover_default.svg</DefaultCover>
+                  </CoverArt>
+                </Children>
+              </WidgetGroup>
+              <WidgetGroup>
+                <ObjectName>RBTitleBlock</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>me,min</SizePolicy>
+                <Children>
+                  <TrackProperty>
+                    <ObjectName>RBTitle</ObjectName>
+                    <Size>0me,22f</Size>
+                    <TooltipId>track_title</TooltipId>
+                    <Property>titleInfo</Property>
+                    <Alignment>left</Alignment>
+                    <Elide>right</Elide>
+                    <Channel><Variable name="ChanNum"/></Channel>
+                  </TrackProperty>
+                  <WidgetGroup>
+                    <Layout>horizontal</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <MaximumSize>,18</MaximumSize>
+                    <Children>
+                      <TrackProperty>
+                        <ObjectName>RBArtist</ObjectName>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>40,18</MinimumSize>
+                        <MaximumSize>220,18</MaximumSize>
+                        <Property>artist</Property>
+                        <Elide>right</Elide>
+                        <Channel><Variable name="ChanNum"/></Channel>
+                      </TrackProperty>
+                      <TrackProperty>
+                        <ObjectName>RBFileBpm</ObjectName>
+                        <Size>52f,18f</Size>
+                        <Property>bpmText</Property>
+                        <Alignment>left</Alignment>
+                        <Channel><Variable name="ChanNum"/></Channel>
+                      </TrackProperty>
+                      <Key>
+                        <ObjectName>RBKey</ObjectName>
+                        <TooltipId>track_key</TooltipId>
+                        <Group><Variable name="Group"/></Group>
+                        <Size>70f,18f</Size>
+                        <Elide>right</Elide>
+                        <Connection><ConfigKey><Variable name="Group"/>,visual_key</ConfigKey></Connection>
+                      </Key>
+                      <WidgetGroup><SizePolicy>me,min</SizePolicy></WidgetGroup>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+              <WidgetGroup>
+                <ObjectName>RBTimeBlock</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>min,min</SizePolicy>
+                <Children>
+                  <NumberPos>
+                    <ObjectName>RBTime</ObjectName>
+                    <TooltipId>track_time</TooltipId>
+                    <Size>150f,22f</Size>
+                    <Alignment>right</Alignment>
+                    <Channel><Variable name="ChanNum"/></Channel>
+                    <Connection><ConfigKey><Variable name="Group"/>,playposition</ConfigKey></Connection>
+                  </NumberPos>
+                  <TrackProperty>
+                    <ObjectName>RBDuration</ObjectName>
+                    <Size>150f,18f</Size>
+                    <Alignment>right</Alignment>
+                    <Property>durationTextSeconds</Property>
+                    <Channel><Variable name="ChanNum"/></Channel>
+                  </TrackProperty>
+                </Children>
+              </WidgetGroup>
+              <WidgetGroup>
+                <ObjectName>RBSyncBlock</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>min,min</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <Layout>horizontal</Layout>
+                    <Children>
+                      <PushButton>
+                        <ObjectName>RBSemiDown</ObjectName>
+                        <Size>20f,20f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>&#8722;</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>&#8722;</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,pitch_down</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,pitch_down_small</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBKeySync</ObjectName>
+                        <Size>64f,20f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>KEY SYNC</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>KEY SYNC</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,sync_key</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,reset_key</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBSemiUp</ObjectName>
+                        <Size>20f,20f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>+</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>+</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,pitch_up</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,pitch_up_small</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBBeatSync</ObjectName>
+                        <Size>64f,20f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>BEAT SYNC</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>BEAT SYNC</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,sync_enabled</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,sync_leader</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <Layout>horizontal</Layout>
+                    <Children>
+                      <Key>
+                        <ObjectName>RBKeyNow</ObjectName>
+                        <TooltipId>track_key</TooltipId>
+                        <Group><Variable name="Group"/></Group>
+                        <Size>104f,20f</Size>
+                        <Elide>right</Elide>
+                        <Connection><ConfigKey><Variable name="Group"/>,visual_key</ConfigKey></Connection>
+                      </Key>
+                      <PushButton>
+                        <ObjectName>RBMaster</ObjectName>
+                        <Size>64f,20f</Size>
+                        <NumberStates>3</NumberStates>
+                        <State><Number>0</Number><Text>MASTER</Text></State>
+                        <State><Number>1</Number><Text>MASTER</Text></State>
+                        <State><Number>2</Number><Text>MASTER</Text></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,sync_leader</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+          </WidgetGroup><!-- RBHeader -->
+
+          <!-- ===== Overview waveform, full width ===== -->
+          <WidgetGroup>
+            <ObjectName>RBOverview</ObjectName>
+            <Layout>horizontal</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <MinimumSize>100,50</MinimumSize>
+            <MaximumSize>,50</MaximumSize>
+            <Children>
+              <SingletonContainer>
+                <ObjectName>DeckOverview<Variable name="ChanNum"/></ObjectName>
+              </SingletonContainer>
+            </Children>
+          </WidgetGroup>
+            </Children>
+          </WidgetGroup>
+
+          <!-- ===== Bottom: hotcue list | loop | cue/play | jog | slip q mt ===== -->
+          <WidgetGroup>
+            <ObjectName>RBBottom</ObjectName>
+            <Layout>horizontal</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <MinimumSize>100,112</MinimumSize>
+            <MaximumSize>,112</MaximumSize>
+            <Children>
+
+              <WidgetGroup>
+                <ObjectName>RBPadArea</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>me,min</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                <ObjectName>RBHotcueList</ObjectName>
+                <Layout>horizontal</Layout>
+                <SizePolicy>me,min</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,min</SizePolicy>
+                    <Children>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>1</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  A</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  A</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  A</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>2</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  B</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  B</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  B</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>3</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  C</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  C</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  C</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>4</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  D</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  D</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  D</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,min</SizePolicy>
+                    <Children>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>5</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  E</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  E</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  E</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>6</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  F</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  F</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  F</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>7</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  G</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  G</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  G</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <ObjectName>RBHotcueCell</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <MinimumSize>60,23</MinimumSize>
+                        <MaximumSize>,23</MaximumSize>
+                        <Children>
+                          <HotcueButton>
+                            <TooltipId>hotcue</TooltipId>
+                            <ObjectName>RBHotcueButton</ObjectName>
+                            <SizePolicy>me,f</SizePolicy>
+                            <MinimumSize>60,21</MinimumSize>
+                            <MaximumSize>,21</MaximumSize>
+                            <Group><Variable name="Group"/></Group>
+                            <Hotcue>8</Hotcue>
+                            <NumberStates>3</NumberStates>
+                            <DimBrightThreshold><Variable name="DimBrightThresholdHotcueBtn"/></DimBrightThreshold>
+                            <State><Number>0</Number><Text>  H</Text><Alignment>left</Alignment></State>
+                            <State><Number>1</Number><Text>  H</Text><Alignment>left</Alignment></State>
+                            <State><Number>2</Number><Text>  H</Text><Alignment>left</Alignment></State>
+                          </HotcueButton>
+                        </Children>
+                      </WidgetGroup>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+                  <WidgetGroup>
+                    <ObjectName>RBPadModeRow</ObjectName>
+                    <Layout>stacked</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <MinimumSize>40,14</MinimumSize>
+                    <MaximumSize>,14</MaximumSize>
+                    <Children>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadMode</ObjectName><Size>78f,14f</Size><Text>HOT CUE</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>pads = hot cues A–H · SHIFT+pad deletes</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>1</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadMode</ObjectName><Size>78f,14f</Size><Text>BEAT LOOP</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>1/4 · 1/2 · 1 · 2  |  4 · 8 · 16 · 32 beats</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>2</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadMode</ObjectName><Size>78f,14f</Size><Text>BEAT JUMP</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>◀1 ▶1 · ◀2 ▶2  |  ◀4 ▶4 · ◀8 ▶8 beats</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>3</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadMode</ObjectName><Size>78f,14f</Size><Text>SAMPLER</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>pads play samplers (deck 1: 1–8, deck 2: 9–16)</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>4</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadModeWarn</ObjectName><Size>78f,14f</Size><Text>KEYBOARD</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>not supported in Mixxx</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>5</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadModeWarn</ObjectName><Size>78f,14f</Size><Text>PAD FX1</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>not supported in Mixxx</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>6</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadModeWarn</ObjectName><Size>78f,14f</Size><Text>PAD FX2</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>not supported in Mixxx</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>7</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <SizePolicy>me,f</SizePolicy>
+                        <Children>
+                          <Label><ObjectName>RBPadModeWarn</ObjectName><Size>78f,14f</Size><Text>KEY SHIFT</Text></Label>
+                          <Label><ObjectName>RBPadModeHint</ObjectName><SizePolicy>me,f</SizePolicy><MinimumSize>10,14</MinimumSize><Text>not supported in Mixxx</Text></Label>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[Skin],rb_padmode_deck<Variable name="ChanNum"/></ConfigKey>
+                          <Transform><IsEqual>8</IsEqual></Transform>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+
+              <WidgetGroup>
+                <ObjectName>RBLoopBlock</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>min,min</SizePolicy>
+                <Children>
+                  <BeatSpinBox>
+                    <TooltipId>beatloop_size</TooltipId>
+                    <ObjectName>RBLoopSize</ObjectName>
+                    <Size>70f,26f</Size>
+                    <Value><Variable name="Group"/>,beatloop_size</Value>
+                  </BeatSpinBox>
+                  <WidgetGroup>
+                    <Layout>horizontal</Layout>
+                    <Children>
+                      <PushButton>
+                        <ObjectName>RBJumpBack</ObjectName>
+                        <Size>34f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>&lt;</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>&lt;</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,beatjump_backward</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,beatjump_1_backward</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBJumpFwd</ObjectName>
+                        <Size>34f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>&gt;</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>&gt;</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,beatjump_forward</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,beatjump_1_forward</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <Layout>horizontal</Layout>
+                    <Children>
+                      <PushButton>
+                        <ObjectName>RBLoopAuto</ObjectName>
+                        <TooltipId>beatloop_activate</TooltipId>
+                        <Size>34f,22f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>AU</Text></State>
+                        <State><Number>1</Number><Text>AU</Text></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,beatloop_activate</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,beatlooproll_activate</ConfigKey><ButtonState>RightButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,loop_enabled</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBReloop</ObjectName>
+                        <Size>34f,22f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>MA</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>MA</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,reloop_toggle</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,reloop_andstop</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+
+              <WidgetGroup>
+                <ObjectName>RBCuePlay</ObjectName>
+                <Layout>vertical</Layout>
+                <SizePolicy>min,min</SizePolicy>
+                <Children>
+                  <PushButton>
+                    <TooltipId>cue_default_cue_gotoandstop</TooltipId>
+                    <ObjectName>RBCue</ObjectName>
+                    <Size>44f,44f</Size>
+                    <NumberStates>2</NumberStates>
+                    <RightClickIsPushButton>true</RightClickIsPushButton>
+                    <State><Number>0</Number><Text>CUE</Text></State>
+                    <State><Number>1</Number><Text>CUE</Text></State>
+                    <Connection><ConfigKey><Variable name="Group"/>,cue_default</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                    <Connection><ConfigKey><Variable name="Group"/>,cue_gotoandstop</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                    <Connection><ConfigKey><Variable name="Group"/>,cue_indicator</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection>
+                  </PushButton>
+                  <PushButton>
+                    <TooltipId>play_cue_set</TooltipId>
+                    <ObjectName>RBPlay</ObjectName>
+                    <Size>44f,44f</Size>
+                    <NumberStates>2</NumberStates>
+                    <RightClickIsPushButton>true</RightClickIsPushButton>
+                    <State><Number>0</Number><Text>&#9654;</Text></State>
+                    <State><Number>1</Number><Text>&#10074;&#10074;</Text></State>
+                    <Connection><ConfigKey><Variable name="Group"/>,play</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>
+                    <Connection><ConfigKey><Variable name="Group"/>,cue_set</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                    <Connection><ConfigKey><Variable name="Group"/>,play_latched</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection>
+                  </PushButton>
+                </Children>
+              </WidgetGroup>
+
+              <JogDisplay>
+                <ObjectName>RBJogDisplay</ObjectName>
+                <TooltipId>jog_display</TooltipId>
+                <Group><Variable name="Group"/></Group>
+                <Size>108f,108f</Size>
+              </JogDisplay>
+
+              <WidgetGroup>
+                <ObjectName>RBRightButtons</ObjectName>
+                <Layout>horizontal</Layout>
+                <SizePolicy>min,min</SizePolicy>
+                <Children>
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <Children>
+                      <PushButton>
+                        <ObjectName>RBSlip</ObjectName>
+                        <Size>40f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>false</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>SLIP</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>SLIP</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,slip_enabled</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBQuant</ObjectName>
+                        <Size>40f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>false</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>Q</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>Q</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,quantize</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBKeylock</ObjectName>
+                        <Size>40f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>false</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>MT</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>MT</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,keylock</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                      </PushButton>
+                      
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <Children>
+                      <PushButton>
+                        <ObjectName>RBTempoUp</ObjectName>
+                        <Size>24f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>+</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>+</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_perm_up_small</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_perm_up</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBTempoDown</ObjectName>
+                        <Size>24f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>&#8722;</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>&#8722;</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_perm_down_small</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_perm_down</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBBendUp</ObjectName>
+                        <Size>24f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>&#187;</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>&#187;</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_temp_up</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_temp_up_small</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>RBBendDown</ObjectName>
+                        <Size>24f,24f</Size>
+                        <NumberStates>2</NumberStates>
+                        <RightClickIsPushButton>true</RightClickIsPushButton>
+                        <State><Number>0</Number><Text>&#171;</Text><Alignment>center</Alignment></State>
+                        <State><Number>1</Number><Text>&#171;</Text><Alignment>center</Alignment></State>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_temp_down</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>
+                        <Connection><ConfigKey><Variable name="Group"/>,rate_temp_down_small</ConfigKey><ButtonState>RightButton</ButtonState></Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+                </Children>
+              </WidgetGroup>
+
+            </Children>
+          </WidgetGroup><!-- RBBottom -->
+
+        </Children>
+        <Connection>
+          <ConfigKey><Variable name="Group"/>,track_drag_hover</ConfigKey>
+          <BindProperty>highlight</BindProperty>
+        </Connection>
+      </TrackWidgetGroup><!-- RBDeck -->
+    </Children>
+  </WidgetGroup>
+</Template>

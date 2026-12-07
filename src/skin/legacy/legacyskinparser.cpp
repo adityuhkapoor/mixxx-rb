@@ -1,6 +1,7 @@
 #include "skin/legacy/legacyskinparser.h"
 
 #include <QDir>
+#include <QRegularExpression>
 #include <QGridLayout>
 #include <QLabel>
 #include <QSplitter>
@@ -48,6 +49,8 @@
 #include "widget/weffectpushbutton.h"
 #include "widget/weffectselector.h"
 #include "widget/whotcuebutton.h"
+#include "widget/wjogdisplay.h"
+#include "widget/wphasemeter.h"
 #include "widget/wkey.h"
 #include "widget/wknob.h"
 #include "widget/wknobcomposed.h"
@@ -558,6 +561,10 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
         result = wrapWidget(parseNumberRate(node));
     } else if (nodeName == "RateRange") {
         result = wrapWidget(parseRateRange(node));
+    } else if (nodeName == "PhaseMeter") {
+        result = wrapWidget(parsePhaseMeter(node));
+    } else if (nodeName == "JogDisplay") {
+        result = wrapWidget(parseJogDisplay(node));
     } else if (nodeName == "NumberPos") {
         result = wrapWidget(parseNumberPos(node));
     } else if (nodeName == "Number" || nodeName == "NumberBpm") {
@@ -767,12 +774,31 @@ QWidget* LegacySkinParser::parseWidgetStack(const QDomElement& node) {
     ControlObject* pCurrentPageControl = nullptr;
     ConfigKey currentPageConfigKey;
     QString currentpage_co = node.attribute("currentpage");
+    // RB: allow {{VariableName}} (e.g. a per-deck control name).
+    if (currentpage_co.contains(QLatin1String("{{"))) {
+        static const QRegularExpression kVarPattern(QStringLiteral("\\{\\{(\\w+)\\}\\}"));
+        QRegularExpressionMatch match = kVarPattern.match(currentpage_co);
+        while (match.hasMatch()) {
+            currentpage_co.replace(match.capturedStart(),
+                    match.capturedLength(),
+                    m_pContext->variable(match.captured(1)));
+            match = kVarPattern.match(currentpage_co);
+        }
+    }
     if (currentpage_co.length() > 0) {
         ConfigKey configKey = ConfigKey::parseCommaSeparated(currentpage_co);
         bool persist = m_pContext->selectAttributeBool(node, "persist", false);
         pCurrentPageControl = controlFromConfigKey(configKey, persist);
         if (pCurrentPageControl != nullptr) {
             currentPageConfigKey = pCurrentPageControl->getKey();
+            if (currentPageConfigKey == ConfigKey("[Skin]", "rb_ui_layout")) {
+                if (auto* button = qobject_cast<ControlPushButton*>(pCurrentPageControl)) {
+                    button->setStates(2);
+                }
+                const double page = pCurrentPageControl->get();
+                pCurrentPageControl->set(page == 1.0 ? 1.0 : 0.0);
+            }
+
         }
     }
 
@@ -841,6 +867,13 @@ QWidget* LegacySkinParser::parseWidgetStack(const QDomElement& node) {
         }
     }
 
+    if (currentPageConfigKey.group == "[Skin]" &&
+            (currentPageConfigKey.item == "rb_pad_mode1" ||
+                    currentPageConfigKey.item == "rb_pad_mode2")) {
+        if (auto* button = qobject_cast<ControlPushButton*>(pCurrentPageControl)) {
+            button->setStates(pStack->count());
+        }
+    }
     // Init the widget last now that all the children have been created,
     // so if the current page was saved we can switch to the correct page.
     pStack->Init();
@@ -1240,6 +1273,40 @@ QWidget* LegacySkinParser::parseRateRange(const QDomElement& node) {
     return pRateRange;
 }
 
+QWidget* LegacySkinParser::parsePhaseMeter(const QDomElement& node) {
+    auto* meter = new WPhaseMeter(m_pPlayerManager, m_pParent);
+    commonWidgetSetup(node, meter);
+    meter->setup(node, *m_pContext);
+    meter->Init();
+    if (auto* factory = WaveformWidgetFactory::instance()) {
+        connect(factory, &WaveformWidgetFactory::renderSpinnies,
+                meter, &WPhaseMeter::slotRenderVSync);
+    }
+    return meter;
+}
+
+QWidget* LegacySkinParser::parseJogDisplay(const QDomElement& node) {
+    QString group = lookupNodeGroup(node);
+
+    WJogDisplay* pJogDisplay = new WJogDisplay(group, m_pParent);
+    commonWidgetSetup(node, pJogDisplay);
+    pJogDisplay->setup(node, *m_pContext);
+    pJogDisplay->installEventFilter(m_pKeyboard);
+    pJogDisplay->installEventFilter(
+            m_pControllerManager->getControllerLearningEventFilter());
+    pJogDisplay->Init();
+
+    // Redraw on the display vsync like WSpinny, for smooth platter motion.
+    if (auto* pWaveformWidgetFactory = WaveformWidgetFactory::instance()) {
+        connect(pWaveformWidgetFactory,
+                &WaveformWidgetFactory::renderSpinnies,
+                pJogDisplay,
+                &WJogDisplay::slotRenderVSync);
+    }
+
+    return pJogDisplay;
+}
+
 QWidget* LegacySkinParser::parseNumberRate(const QDomElement& node) {
     QString group = lookupNodeGroup(node);
     QColor c(255,255,255);
@@ -1398,7 +1465,8 @@ QWidget* LegacySkinParser::parseVuMeter(const QDomElement& node) {
     }
 #endif
     auto* pWaveformWidgetFactory = WaveformWidgetFactory::instance();
-    if (CmdlineArgs::Instance().getUseLegacyVuMeter() ||
+    if (m_pContext->selectBool(node, "Legacy", false) ||
+            CmdlineArgs::Instance().getUseLegacyVuMeter() ||
             (!pWaveformWidgetFactory->isOpenGlAvailable() &&
                     !pWaveformWidgetFactory->isOpenGlesAvailable())) {
         // Legacy WVuMeter
@@ -1785,6 +1853,18 @@ QList<QWidget*> LegacySkinParser::parseTemplate(const QDomElement& node) {
     }
 
     QString path = node.attribute("src");
+    // RB: allow {{VariableName}} in src so a template can be chosen per deck
+    // (e.g. mirrored layouts for left/right decks).
+    if (path.contains(QLatin1String("{{"))) {
+        static const QRegularExpression kVarPattern(QStringLiteral("\\{\\{(\\w+)\\}\\}"));
+        QRegularExpressionMatch match = kVarPattern.match(path);
+        while (match.hasMatch()) {
+            path.replace(match.capturedStart(),
+                    match.capturedLength(),
+                    m_pContext->variable(match.captured(1)));
+            match = kVarPattern.match(path);
+        }
+    }
 
     std::unique_ptr<SkinContext> pOldContext = std::move(m_pContext);
     m_pContext = std::make_unique<SkinContext>(pOldContext.get());

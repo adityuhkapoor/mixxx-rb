@@ -4,6 +4,7 @@
 #include "controllers/controller.h"
 #include "controllers/scripting/colormapperjsproxy.h"
 #include "controllers/scripting/legacy/controllerscriptinterfacelegacy.h"
+#include "engine/cdjjogcontroller.h"
 #include "errordialoghandler.h"
 #include "mixer/playermanager.h"
 #include "moc_controllerscriptenginelegacy.cpp"
@@ -185,6 +186,10 @@ void ControllerScriptEngineLegacy::shutdown() {
     if (m_pJSEngine) {
         callFunctionOnObjects(m_scriptFunctionPrefixes, "shutdown");
     }
+    // Invalidate after JS shutdown too: a shutdown callback may send jog events.
+    for (int deck = 1; deck <= 16; ++deck) {
+        CDJJogController::forDeck(deck)->invalidateSession();
+    }
     m_scriptWrappedFunctionCache.clear();
     m_incomingDataFunctions.clear();
     m_scriptFunctionPrefixes.clear();
@@ -248,7 +253,7 @@ bool ControllerScriptEngineLegacy::evaluateScriptFile(const QFileInfo& scriptFil
         props->setType(DLG_WARNING);
         props->setTitle(tr("Controller Mapping File Problem"));
         props->setText(tr("The mapping for controller \"%1\" cannot be opened.")
-                               .arg(m_pController->getName()));
+                        .arg(m_pController->getName()));
         props->setInfoText(
                 tr("The functionality provided by this controller mapping will "
                    "be disabled until the issue has been resolved."));

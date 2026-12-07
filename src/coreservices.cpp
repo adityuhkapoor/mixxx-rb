@@ -19,6 +19,7 @@
 #include "library/coverartcache.h"
 #include "library/library.h"
 #include "library/library_prefs.h"
+#include "library/rbcommandinbox.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "mixer/playerinfo.h"
@@ -31,6 +32,9 @@
 #endif
 #include "skin/skincontrols.h"
 #include "soundio/soundmanager.h"
+#ifdef Q_OS_MACOS
+#include "soundio/coreaudiodevicewatcher.h"
+#endif
 #include "sources/soundsourceproxy.h"
 #include "util/clipboard.h"
 #include "util/db/dbconnectionpooled.h"
@@ -578,6 +582,9 @@ void CoreServices::initialize(QApplication* pApp) {
             m_pPlayerManager.get(),
             m_pRecordingManager.get());
 
+    m_pRbInbox = std::make_unique<RbCommandInbox>(
+            m_pLibrary->trackCollectionManager());
+
     // Binding the PlayManager to the Library may already trigger
     // loading of tracks which requires that the GlobalTrackCache has
     // been created. Otherwise Mixxx might hang when accessing
@@ -677,6 +684,24 @@ void CoreServices::initialize(QApplication* pApp) {
     }
 
     m_isInitialized = true;
+
+#ifdef Q_OS_MACOS
+    // Created last so the initial setupDevices()/setUpDevices() calls from
+    // the main window happen with the watcher already in place. SoundManager
+    // ignores events until its first setupDevices() call.
+    m_pCoreAudioDeviceWatcher = std::make_unique<CoreAudioDeviceWatcher>();
+    connect(m_pCoreAudioDeviceWatcher.get(),
+            &CoreAudioDeviceWatcher::devicesChanged,
+            this,
+            [this](const QStringList& removedDeviceNames) {
+                m_pSoundManager->slotHotplugDevicesChanged(removedDeviceNames);
+                m_pControllerManager->setHotplugAudioDeviceNames(removedDeviceNames);
+                QMetaObject::invokeMethod(m_pControllerManager.get(),
+                        "slotHotplugRescan",
+                        Qt::QueuedConnection);
+            },
+            Qt::QueuedConnection);
+#endif
 }
 
 void CoreServices::initializeKeyboard() {
@@ -783,6 +808,15 @@ void CoreServices::finalize() {
 
     Timer t("CoreServices::~CoreServices");
     t.start();
+
+    // Stop the inbox before the library it writes to is torn down.
+    m_pRbInbox.reset();
+
+#ifdef Q_OS_MACOS
+    // Remove the CoreAudio listener before SoundManager/ControllerManager are
+    // destroyed so no queued hotplug event can touch them.
+    m_pCoreAudioDeviceWatcher.reset();
+#endif
 
     // Stop all pending library operations
     qDebug() << t.elapsed(false).debugMillisWithUnit() << "stopping pending Library tasks";

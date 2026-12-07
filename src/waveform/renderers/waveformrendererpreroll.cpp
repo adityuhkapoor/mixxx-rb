@@ -20,6 +20,7 @@ void WaveformRendererPreroll::setup(
         const QDomNode& node, const SkinContext& context) {
     m_color = QColor(context.selectString(node, "SignalColor"));
     m_color = WSkinColor::getCorrectColor(m_color);
+    m_color.setAlpha(60);
 }
 
 void WaveformRendererPreroll::draw(QPainter* painter, QPaintEvent* event) {
@@ -52,7 +53,7 @@ void WaveformRendererPreroll::draw(QPainter* painter, QPaintEvent* event) {
         //          << "WaveformRendererPreroll::playMarkerPosition=" << playMarkerPositionFrac;
 
         const float halfBreadth = m_waveformRenderer->getBreadth() / 2.0f;
-        const float halfPolyBreadth = m_waveformRenderer->getBreadth() / 5.0f;
+        const float halfPolyBreadth = 2.0f;
 
         PainterScope PainterScope(painter);
 

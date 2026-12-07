@@ -1,0 +1,590 @@
+{
+  "schema": "serato_binary_spec/v2",
+  "app": {
+    "path": "/Applications/Serato DJ Pro.app",
+    "bundle_id": "com.serato.seratodj",
+    "version": "5.2.0",
+    "build": "5.2.0.646",
+    "executable_sha256": "e0d347ce5758b5429353ece51b8e1a04",
+    "executable_bytes": 203039760,
+    "toolkit": "Qt (QML; bundled QtWebEngine) + JUCE symbols"
+  },
+  "resource_bundles": {
+    "dj_resources_dark.bin": {
+      "bytes": 5056460,
+      "entropy_bits_per_byte": 7.999,
+      "head_hex": "58124cb4356000d6",
+      "status": "encrypted (no container magic, entropy ~8.0); not parseable offline"
+    },
+    "dj_resources_fonts.bin": {
+      "bytes": 5441376,
+      "entropy_bits_per_byte": 7.999,
+      "head_hex": "fae6c32db3362b53",
+      "status": "encrypted (no container magic, entropy ~8.0); not parseable offline"
+    },
+    "dj_resources_common.bin": {
+      "bytes": 2141460,
+      "entropy_bits_per_byte": 7.999,
+      "head_hex": "ad7b755d3707be5b",
+      "status": "encrypted (no container magic, entropy ~8.0); not parseable offline"
+    },
+    "dj_resources_shaders.bin": {
+      "bytes": 7068,
+      "entropy_bits_per_byte": 7.973,
+      "head_hex": "5b7f2fe4ebafdf59",
+      "status": "encrypted (no container magic, entropy ~8.0); not parseable offline"
+    },
+    "sdj_variant_resources.bin": {
+      "bytes": 1672724,
+      "entropy_bits_per_byte": 7.999,
+      "head_hex": "0189dd8312c9e46e",
+      "status": "encrypted (no container magic, entropy ~8.0); not parseable offline"
+    },
+    "userio_resources.bin": {
+      "bytes": 2308336,
+      "entropy_bits_per_byte": 7.999,
+      "head_hex": "e832000000000000",
+      "status": "encrypted (no container magic, entropy ~8.0); not parseable offline"
+    }
+  },
+  "reference_capture": {
+    "path": "tools/rb_skin/serato_real_ref.png",
+    "sha256": "f82fca05e5effe07ca6ebac7f5928ff53a61236e4b480ecf68ae808638067c7a",
+    "size_px": [
+      3024,
+      1774
+    ],
+    "scale": 2,
+    "serato_view": "offline 2-deck (Horizontal/Library) view, no track loaded, sign-in toast",
+    "limitations": "Vertical mode, loaded-track header text, platter, pads and waveform colours are NOT visible in this capture."
+  },
+  "executable_strings": {
+    "display_modes": [
+      "Extended",
+      "Stack",
+      "Vertical"
+    ],
+    "gui_classes": [
+      "BeatMatchingDisplay",
+      "CGUISeratoTempoMatchingDisplay",
+      "CGUIVerticalFlowContainer",
+      "CUserIOPlatterControl",
+      "PlatterRingLedControl",
+      "WaveformView"
+    ],
+    "embedded_hex_colors": [
+      "#01FF95",
+      "#090909",
+      "#1ED760",
+      "#20205F",
+      "#20355F",
+      "#204A5F",
+      "#205F20",
+      "#205F35",
+      "#205F4A",
+      "#205F5F",
+      "#262626",
+      "#2B2B2B",
+      "#2B75A4",
+      "#333335",
+      "#333399",
+      "#335599",
+      "#337799",
+      "#339933",
+      "#339955",
+      "#339977",
+      "#339999",
+      "#35205F",
+      "#353535",
+      "#355F20",
+      "#3EBBFB",
+      "#414042",
+      "#4A5F20",
+      "#553399",
+      "#555555",
+      "#559933",
+      "#5E3E96",
+      "#5F2020",
+      "#5F2035",
+      "#5F204A",
+      "#5F205F",
+      "#5F297A",
+      "#5F3520",
+      "#5F4A20",
+      "#5F5F20",
+      "#5F5F5F",
+      "#606060",
+      "#6D78FF",
+      "#7584FB",
+      "#773000",
+      "#773399",
+      "#779933",
+      "#7AD6FA",
+      "#808080",
+      "#824E0D",
+      "#8759D7",
+      "#8BDAFD",
+      "#92E5FF",
+      "#9861F6",
+      "#993333",
+      "#993355",
+      "#993377",
+      "#993399",
+      "#995533",
+      "#997733",
+      "#999933",
+      "#9A9A9A",
+      "#A684E1",
+      "#C44CD0",
+      "#CCCCCC",
+      "#CD1A2B",
+      "#D37D12",
+      "#E45195",
+      "#E91429",
+      "#F55968",
+      "#FA233B",
+      "#FA3C20",
+      "#FB5C74",
+      "#FB8927",
+      "#FCB10D",
+      "#FDC80D",
+      "#FEFEFE",
+      "#FF4166",
+      "#FFBE02",
+      "#FFFFFF"
+    ],
+    "embedded_hex_note": "From embedded SVG icons (two-tone crate/track colour pairs #5Fxxxx dark / #99xxxx light) and a few UI neutrals.",
+    "hex_also_measured_in_capture": [
+      "#262626",
+      "#CCCCCC",
+      "#FFFFFF"
+    ]
+  },
+  "palette": {
+    "window_gutter": {
+      "value": "#222222",
+      "provenance": "pixel",
+      "note": "toolbar + 4px gutters between deck blocks"
+    },
+    "deck_frame": {
+      "value": "#262626",
+      "provenance": "both",
+      "note": "deck header block frame; identical for deck 1 and deck 2 (no per-deck border tint)"
+    },
+    "field": {
+      "value": "#000000",
+      "provenance": "pixel",
+      "note": "black inset fields (overview, title, BPM, time)"
+    },
+    "button_inactive_bg": {
+      "value": "#1D1D1D",
+      "provenance": "pixel",
+      "note": "OFF button body"
+    },
+    "waveform_bg": {
+      "value": "#000000",
+      "provenance": "pixel"
+    },
+    "waveform_centerline": {
+      "value": "#222222",
+      "provenance": "pixel",
+      "width_logical_px": 1
+    },
+    "library_bg": {
+      "value": "#111111",
+      "provenance": "pixel"
+    },
+    "library_row_alt": {
+      "value": "#1D1D1D",
+      "provenance": "pixel"
+    },
+    "selection": {
+      "value": "#444444",
+      "provenance": "pixel"
+    },
+    "text_primary": {
+      "value": "#FFFFFF",
+      "provenance": "pixel",
+      "note": "deck number"
+    },
+    "text_button": {
+      "value": "#A9A9A9",
+      "provenance": "pixel",
+      "note": "SYNC label, inactive"
+    },
+    "text_button_alt": {
+      "value": "#CCCCCC",
+      "provenance": "both",
+      "note": "column header text; also a top executable string"
+    },
+    "text_disabled": {
+      "value": "#404040",
+      "provenance": "pixel",
+      "note": "OFF label"
+    },
+    "text_placeholder": {
+      "value": "#323232",
+      "provenance": "pixel",
+      "note": "'Drag Song Here'"
+    },
+    "text_library": {
+      "value": "#DDDDDD",
+      "provenance": "pixel"
+    },
+    "accent_blue": {
+      "value": "#2B65A4",
+      "provenance": "pixel",
+      "note": "measured on the selected deck-count toolbar button; executable carries near-match #2B75A4. Use for active SYNC/toggles is an assumption (no active SYNC in capture)"
+    },
+    "accent_key": {
+      "value": "#EA9142",
+      "provenance": "pixel",
+      "note": "key text colour in library"
+    },
+    "meter_green": {
+      "value": "#5ECD3C",
+      "provenance": "pixel",
+      "note": "master level meter lit segment"
+    },
+    "waveform_rgb": {
+      "value": {
+        "low": "#FF2A2A",
+        "mid": "#2CE660",
+        "high": "#2896FF"
+      },
+      "provenance": "unverified",
+      "note": "no track loaded in reference; kept Mixxx RGB triad"
+    }
+  },
+  "typography": {
+    "family_match": {
+      "value": [
+        "Helvetica Neue",
+        "SF Pro",
+        "Arial"
+      ],
+      "provenance": "pixel-approx",
+      "note": "closest installed neo-grotesque, not an identification: font_match.py top hit per crop was SF Regular (title), Arial (SYNC), HN Medium (row), SF Semibold (artist, header); HN regular was top-3 on 4/5. Real face is inside encrypted dj_resources_fonts.bin"
+    },
+    "family_target": "Helvetica Neue",
+    "family_target_provenance": "design choice (internal): best overall system match across crops",
+    "deck_number": {
+      "value": 18.0,
+      "provenance": "pixel",
+      "ink_logical": 12.5,
+      "color": "#FFFFFF",
+      "weight": "normal"
+    },
+    "title": {
+      "value": 20.0,
+      "provenance": "pixel",
+      "ink_logical": 18.5,
+      "weight": "normal",
+      "note": "measured on placeholder text in the title field"
+    },
+    "button": {
+      "value": 10.0,
+      "provenance": "pixel",
+      "ink_logical": 7.5,
+      "weight": "normal"
+    },
+    "column_header": {
+      "value": 9.0,
+      "provenance": "pixel",
+      "ink_logical": 7.0,
+      "weight": "medium"
+    },
+    "library_row": {
+      "value": 14.0,
+      "provenance": "pixel",
+      "ink_logical": 10.5
+    },
+    "hierarchy_rule": {
+      "value": "title > bpm = time_remaining = deck_number > artist = key = time_elapsed > button",
+      "provenance": "unverified",
+      "note": "loaded-track header not visible in reference"
+    }
+  },
+  "geometry_logical_px": {
+    "deck_block_height": {
+      "value": 86.0,
+      "provenance": "pixel"
+    },
+    "deck_frame_padding": {
+      "value": 5.0,
+      "provenance": "pixel"
+    },
+    "deck_frame_inner_gap": {
+      "value": 3.0,
+      "provenance": "pixel"
+    },
+    "transport_overview_row_height": {
+      "value": 23.0,
+      "provenance": "pixel",
+      "note": "top row: horizontal track overview + transport + SYNC"
+    },
+    "title_row_height": {
+      "value": 50.0,
+      "provenance": "pixel"
+    },
+    "deck_gutter": {
+      "value": 4.0,
+      "provenance": "pixel"
+    },
+    "overview_orientation": {
+      "value": "horizontal, inside each deck header (top row, left of transport)",
+      "provenance": "pixel",
+      "note": "the 930x46px black strip left of the transport buttons"
+    },
+    "profile_x600": [
+      [
+        0,
+        36,
+        "#222222"
+      ],
+      [
+        36,
+        10,
+        "#262626"
+      ],
+      [
+        46,
+        46,
+        "#000000"
+      ],
+      [
+        92,
+        6,
+        "#262626"
+      ],
+      [
+        98,
+        100,
+        "#000000"
+      ],
+      [
+        198,
+        10,
+        "#262626"
+      ],
+      [
+        208,
+        8,
+        "#222222"
+      ],
+      [
+        216,
+        164,
+        "#000000"
+      ],
+      [
+        382,
+        164,
+        "#000000"
+      ],
+      [
+        546,
+        14,
+        "#222222"
+      ]
+    ],
+    "profile_title_row": [
+      [
+        0,
+        8,
+        "#222222"
+      ],
+      [
+        8,
+        10,
+        "#262626"
+      ],
+      [
+        18,
+        24,
+        "#000000"
+      ],
+      [
+        47,
+        17,
+        "#000000"
+      ],
+      [
+        64,
+        58,
+        "#262626"
+      ],
+      [
+        122,
+        87,
+        "#000000"
+      ],
+      [
+        214,
+        95,
+        "#000000"
+      ],
+      [
+        315,
+        735,
+        "#000000"
+      ],
+      [
+        1050,
+        58,
+        "#262626"
+      ],
+      [
+        1108,
+        148,
+        "#000000"
+      ],
+      [
+        1256,
+        66,
+        "#262626"
+      ],
+      [
+        1322,
+        8,
+        "#222222"
+      ]
+    ],
+    "profile_transport_row": [
+      [
+        0,
+        8,
+        "#222222"
+      ],
+      [
+        8,
+        10,
+        "#262626"
+      ],
+      [
+        18,
+        930,
+        "#000000"
+      ],
+      [
+        948,
+        6,
+        "#262626"
+      ],
+      [
+        954,
+        14,
+        "#000000"
+      ],
+      [
+        968,
+        20,
+        "#A9A9A9"
+      ],
+      [
+        988,
+        12,
+        "#000000"
+      ],
+      [
+        1000,
+        6,
+        "#262626"
+      ],
+      [
+        1006,
+        40,
+        "#000000"
+      ],
+      [
+        1046,
+        16,
+        "#A9A9A9"
+      ],
+      [
+        1064,
+        38,
+        "#000000"
+      ],
+      [
+        1102,
+        6,
+        "#262626"
+      ],
+      [
+        1108,
+        8,
+        "#1D1D1D"
+      ],
+      [
+        1146,
+        8,
+        "#1D1D1D"
+      ],
+      [
+        1154,
+        6,
+        "#262626"
+      ],
+      [
+        1160,
+        26,
+        "#000000"
+      ],
+      [
+        1226,
+        30,
+        "#000000"
+      ],
+      [
+        1256,
+        13,
+        "#262626"
+      ],
+      [
+        1270,
+        7,
+        "#FFFFFF"
+      ],
+      [
+        1278,
+        20,
+        "#262626"
+      ],
+      [
+        1299,
+        7,
+        "#323232"
+      ],
+      [
+        1307,
+        15,
+        "#262626"
+      ],
+      [
+        1322,
+        8,
+        "#222222"
+      ]
+    ]
+  },
+  "vertical_mode_anatomy": {
+    "value": {
+      "decks": "deck 1 on the left, deck 2 on the right, mirrored",
+      "center": "vertical scrolling waveforms for both decks down the middle",
+      "deck_header": "deck number, track overview, title/artist, BPM/key, time (same header as other modes)"
+    },
+    "provenance": "doc",
+    "source": "https://support.serato.com/hc/en-us/articles/14173738028175-Software-Overview-Serato-DJ-Pro-4-0",
+    "strings": [
+      "Extended",
+      "Stack",
+      "Vertical"
+    ]
+  },
+  "fixed_in_cpp_not_skinnable": {
+    "WPhaseMeter": "hardcoded #080808 bg, #00A8FF / #FF8A00 deck colours",
+    "WJogDisplay seratoStyle=true": "hardcoded white face; Serato skin routes around it with seratoStyle=false",
+    "WHotcueButton serato_pad": "hardcoded #22262c body, #343b44 strip; Serato skin uses default (QSS) mode"
+  }
+}

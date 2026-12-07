@@ -100,6 +100,16 @@ MixxxApplication::MixxxApplication(int& argc, char** argv)
                   mixxx::Duration::fromMillis(kDefaultEventNotifyExecTimeWarningThreshold)) {
     registerMetaTypes();
 
+#ifdef __APPLE__
+    // RB: rekordbox (JUCE) draws text with plain grayscale antialiasing and no
+    // macOS stem darkening, so Qt's default text looks heavier. Match it.
+    QFont appFont = font();
+    appFont.setStyleStrategy(static_cast<QFont::StyleStrategy>(
+            QFont::NoSubpixelAntialias | QFont::PreferAntialias));
+    appFont.setHintingPreference(QFont::PreferNoHinting);
+    setFont(appFont);
+#endif
+
     // Increase the size of the global thread pool to at least
     // 4 threads, even if less cores are available. These threads
     // will be used for loading external libraries and other tasks.

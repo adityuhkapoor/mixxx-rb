@@ -29,6 +29,7 @@ class WWaveformViewer : public WWidget, public TrackDropTarget {
     bool handleDragAndDropEventFromWindow(QEvent* pEvent) override;
 
     void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
 
     void mousePressEvent(QMouseEvent * /*unused*/) override;
@@ -54,6 +55,7 @@ class WWaveformViewer : public WWidget, public TrackDropTarget {
     void onZoomChange(double zoom);
 
   private:
+    double m_skinPlayMarkerPosition = -1.0;
     void setWaveformWidget(WaveformWidgetAbstract* waveformWidget);
     WaveformWidgetAbstract* getWaveformWidget() {
         return m_waveformWidget;
@@ -79,7 +81,9 @@ class WWaveformViewer : public WWidget, public TrackDropTarget {
     parented_ptr<WCueMenuPopup> m_pCueMenuPopup;
     WaveformMarkPointer m_pHoveredMark;
 
+    void setDropBorderVisible(bool visible);
     WaveformWidgetAbstract* m_waveformWidget;
+    QWidget* m_pDropBorderOverlay = nullptr;
 
     int m_dimBrightThreshold;
 

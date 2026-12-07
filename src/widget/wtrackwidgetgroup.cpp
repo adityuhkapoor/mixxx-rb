@@ -103,11 +103,47 @@ void WTrackWidgetGroup::mouseMoveEvent(QMouseEvent* pEvent) {
     }
 }
 
+void WTrackWidgetGroup::setDropBorderVisible(bool visible) {
+    if (!m_pDropBorderOverlay) {
+        m_pDropBorderOverlay = new QWidget(this);
+        m_pDropBorderOverlay->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        m_pDropBorderOverlay->setAttribute(Qt::WA_NoSystemBackground, true);
+        m_pDropBorderOverlay->setStyleSheet(
+                QStringLiteral("background: transparent; border: 1px solid #FFFFFF;"));
+        m_pDropBorderOverlay->hide();
+    }
+    m_pDropBorderOverlay->setGeometry(rect());
+    if (visible) {
+        m_pDropBorderOverlay->raise();
+        m_pDropBorderOverlay->show();
+    } else {
+        m_pDropBorderOverlay->hide();
+    }
+}
+
+void WTrackWidgetGroup::resizeEvent(QResizeEvent* pEvent) {
+    WWidgetGroup::resizeEvent(pEvent);
+    if (m_pDropBorderOverlay) {
+        m_pDropBorderOverlay->setGeometry(rect());
+        if (m_pDropBorderOverlay->isVisible()) {
+            m_pDropBorderOverlay->raise();
+        }
+    }
+}
+
 void WTrackWidgetGroup::dragEnterEvent(QDragEnterEvent* pEvent) {
     DragAndDropHelper::handleTrackDragEnterEvent(pEvent, m_group, m_pConfig);
+    setDropBorderVisible(pEvent->isAccepted());
+}
+
+void WTrackWidgetGroup::dragLeaveEvent(QDragLeaveEvent* pEvent) {
+    setDropBorderVisible(false);
+    DragAndDropHelper::handleTrackDragLeaveEvent(m_group);
+    WWidgetGroup::dragLeaveEvent(pEvent);
 }
 
 void WTrackWidgetGroup::dropEvent(QDropEvent* pEvent) {
+    setDropBorderVisible(false);
     DragAndDropHelper::handleTrackDropEvent(pEvent, *this, m_group, m_pConfig);
 }
 

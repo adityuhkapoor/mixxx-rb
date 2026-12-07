@@ -1,0 +1,221 @@
+<Template>
+  <WidgetGroup>
+    <ObjectName>Header</ObjectName>
+    <Layout>horizontal</Layout>
+    <SizePolicy>me,f</SizePolicy>
+    <MinimumSize>100,30</MinimumSize>
+    <MaximumSize>,30</MaximumSize>
+    <Children>
+      <Label>
+        <ObjectName>ModeBadge</ObjectName>
+        <Size>98f,22f</Size>
+        <Text>PERFORMANCE ▾</Text>
+      </Label>
+      <PushButton>
+        <ObjectName>ToolbarLayoutBtn</ObjectName>
+        <Size>28f,22f</Size>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/layout_horiz.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/layout_horiz.svg</Pressed>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/layout_vert.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/layout_vert.svg</Pressed>
+        </State>
+        <Connection>
+          <ConfigKey>[Skin],rb_ui_layout</ConfigKey>
+        </Connection>
+      </PushButton>
+      <WidgetGroup>
+        <ObjectName>ToolbarSep</ObjectName>
+        <Size>1f,14f</Size>
+      </WidgetGroup>
+      <PushButton>
+        <ObjectName>ToolbarIconBtn</ObjectName>
+        <Size>20f,20f</Size>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/fx.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/fx_on.svg</Pressed>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/fx_on.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/fx_on.svg</Pressed>
+        </State>
+        <Connection>
+          <ConfigKey>[Skin],rb_show_beatfx</ConfigKey>
+        </Connection>
+      </PushButton>
+      <PushButton>
+        <ObjectName>ToolbarIconBtn</ObjectName>
+        <Size>20f,20f</Size>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/mixer.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/mixer_on.svg</Pressed>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/mixer_on.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/mixer_on.svg</Pressed>
+        </State>
+        <Connection>
+          <ConfigKey>[Skin],show_mixer</ConfigKey>
+        </Connection>
+      </PushButton>
+      <PushButton>
+        <ObjectName>ToolbarIconBtn</ObjectName>
+        <Size>20f,20f</Size>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/browse.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/browse_on.svg</Pressed>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/browse_on.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/browse_on.svg</Pressed>
+        </State>
+        <Connection>
+          <ConfigKey>[Skin],show_maximized_library</ConfigKey>
+        </Connection>
+      </PushButton>
+      <WidgetGroup>
+        <ObjectName>ToolbarSep</ObjectName>
+        <Size>1f,14f</Size>
+      </WidgetGroup>
+      <Label>
+        <ObjectName>ToolbarMutedLabel</ObjectName>
+        <Size>34f,20f</Size>
+        <Text>LINK</Text>
+      </Label>
+      <Number>
+        <ObjectName>MasterBpm</ObjectName>
+        <Size>48f,20f</Size>
+        <NumberOfDigits>2</NumberOfDigits>
+        <Connection>
+          <ConfigKey>[InternalClock],bpm</ConfigKey>
+        </Connection>
+      </Number>
+      <WidgetGroup>
+        <ObjectName>MasterVuGroup</ObjectName>
+        <Layout>vertical</Layout>
+        <Size>84f,11f</Size>
+        <Children>
+          <VuMeter>
+            <Size>84f,4f</Size>
+            <Horizontal>true</Horizontal>
+            <PathBack scalemode="STRETCH">icons/vu_back.svg</PathBack>
+            <PathVu scalemode="STRETCH">icons/vu.svg</PathVu>
+            <Connection>
+              <ConfigKey>[Main],vu_meter_left</ConfigKey>
+            </Connection>
+            <ObjectName>Meter0</ObjectName>
+            <Legacy>true</Legacy>
+          </VuMeter>
+          <VuMeter>
+            <Size>84f,4f</Size>
+            <Horizontal>true</Horizontal>
+            <PathBack scalemode="STRETCH">icons/vu_back.svg</PathBack>
+            <PathVu scalemode="STRETCH">icons/vu.svg</PathVu>
+            <Connection>
+              <ConfigKey>[Main],vu_meter_right</ConfigKey>
+            </Connection>
+            <ObjectName>Meter1</ObjectName>
+            <Legacy>true</Legacy>
+          </VuMeter>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Size>1me,1f</Size>
+      </WidgetGroup>
+      <Label>
+        <ObjectName>ToolbarMutedLabel</ObjectName>
+        <Size>28f,20f</Size>
+        <Text>PAD</Text>
+      </Label>
+      <PushButton>
+        <ObjectName>SeratoSwitchBtn</ObjectName>
+        <Size>88f,20f</Size>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Text>SERATO ↕</Text>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Text>RB HORIZ ↔</Text>
+        </State>
+        <Connection>
+          <ConfigKey>[Skin],rb_ui_layout</ConfigKey>
+        </Connection>
+      </PushButton>
+      <WidgetGroup>
+        <ObjectName>ToolbarSep</ObjectName>
+        <Size>1f,14f</Size>
+      </WidgetGroup>
+      <PushButton>
+        <ObjectName>ToolbarIconBtn</ObjectName>
+        <Size>22f,18f</Size>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/tidal.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/tidal_on.svg</Pressed>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/tidal_on.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/tidal_on.svg</Pressed>
+        </State>
+        <Connection>
+          <ConfigKey>[RB],tidal_refresh</ConfigKey>
+          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+        </Connection>
+      </PushButton>
+      <StatusLight>
+        <Size>8f,8f</Size>
+        <NumberPos>2</NumberPos>
+        <Connection>
+          <ConfigKey>[RB],tidal_syncing</ConfigKey>
+        </Connection>
+        <PathBack scalemode="STRETCH">icons/sync_off.svg</PathBack>
+        <PathStatusLight scalemode="STRETCH">icons/sync_on.svg</PathStatusLight>
+      </StatusLight>
+      <WidgetGroup>
+        <ObjectName>ToolbarSep</ObjectName>
+        <Size>1f,14f</Size>
+      </WidgetGroup>
+      <PushButton>
+        <ObjectName>ToolbarIconBtn</ObjectName>
+        <Size>20f,20f</Size>
+        <NumberStates>2</NumberStates>
+        <State>
+          <Number>0</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/settings.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/settings_on.svg</Pressed>
+        </State>
+        <State>
+          <Number>1</Number>
+          <Unpressed scalemode="STRETCH_ASPECT">icons/settings_on.svg</Unpressed>
+          <Pressed scalemode="STRETCH_ASPECT">icons/settings_on.svg</Pressed>
+        </State>
+        <Connection>
+          <ConfigKey>[Skin],show_settings</ConfigKey>
+        </Connection>
+      </PushButton>
+      <Time>
+        <ObjectName>ToolbarClock</ObjectName>
+        <Size>40f,20f</Size>
+        <CustomFormat>h:mm</CustomFormat>
+      </Time>
+    </Children>
+  </WidgetGroup>
+</Template>

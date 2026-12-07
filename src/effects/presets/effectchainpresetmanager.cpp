@@ -7,6 +7,7 @@
 
 #include "effects/backends/builtin/biquadfullkilleqeffect.h"
 #include "effects/backends/builtin/filtereffect.h"
+#include "effects/backends/builtin/linkwitzriley8eqeffect.h"
 #include "effects/backends/effectmanifest.h"
 #include "effects/effectchain.h"
 #include "effects/presets/effectchainpreset.h"
@@ -685,8 +686,13 @@ EffectChainPresetPointer EffectChainPresetManager::createEmptyNamelessChainPrese
 }
 
 EffectManifestPointer EffectChainPresetManager::getDefaultEqEffect() {
+    // Pioneer DJM-450 / Rekordbox 7 default: full-kill 3-band Linkwitz-Riley 8 Isolator.
     EffectManifestPointer pDefaultEqEffect = m_pBackendManager->getManifest(
-            BiquadFullKillEQEffect::getId(), EffectBackendType::BuiltIn);
+            LinkwitzRiley8EQEffect::getId(), EffectBackendType::BuiltIn);
+    if (pDefaultEqEffect.isNull()) {
+        pDefaultEqEffect = m_pBackendManager->getManifest(
+                BiquadFullKillEQEffect::getId(), EffectBackendType::BuiltIn);
+    }
     DEBUG_ASSERT(!pDefaultEqEffect.isNull());
     return pDefaultEqEffect;
 }

@@ -199,6 +199,11 @@ void WTrackProperty::dragEnterEvent(QDragEnterEvent* pEvent) {
     DragAndDropHelper::handleTrackDragEnterEvent(pEvent, m_group, m_pConfig);
 }
 
+void WTrackProperty::dragLeaveEvent(QDragLeaveEvent* pEvent) {
+    DragAndDropHelper::handleTrackDragLeaveEvent(m_group);
+    WLabel::dragLeaveEvent(pEvent);
+}
+
 void WTrackProperty::dropEvent(QDropEvent* pEvent) {
     DragAndDropHelper::handleTrackDropEvent(pEvent, *this, m_group, m_pConfig);
 }

@@ -241,7 +241,7 @@ void allshader::WaveformRenderMark::paintGL() {
                         static_cast<float>(
                                 m_waveformRenderer
                                         ->transformSamplePositionInRendererWorld(
-                                                samplePosition)) *
+                                                samplePosition, positionType)) *
                         devicePixelRatio) /
                 devicePixelRatio;
         if (pMark->isShowUntilNext() &&
@@ -259,9 +259,8 @@ void allshader::WaveformRenderMark::paintGL() {
 
         bool visible = false;
         // Check if the current point needs to be displayed.
-        if (drawOffset > -markHalfWidth &&
-                drawOffset < m_waveformRenderer->getLength() +
-                                markHalfWidth) {
+        if (drawOffset > -2.f * markHalfWidth &&
+                drawOffset < m_waveformRenderer->getLength()) {
             drawTexture(matrix,
                     drawOffset,
                     !m_isSlipRenderer && slipActive
@@ -365,10 +364,13 @@ void allshader::WaveformRenderMark::drawUntilMark(const QMatrix4x4& matrix, floa
     }
 
     if (untilMarkShowBeats) {
+        // rekordbox style: "<bars>.<beats>Bars", 4 beats per bar.
         const auto w = m_digitsRenderer.draw(matrix,
                 x,
                 y,
-                QString::number(m_beatsUntilMark));
+                QStringLiteral("%1.%2Bars")
+                        .arg(m_beatsUntilMark / 4)
+                        .arg(m_beatsUntilMark % 4));
         if (multiLine) {
             y += ch;
         } else {
@@ -389,17 +391,17 @@ void allshader::WaveformRenderMark::drawUntilMark(const QMatrix4x4& matrix, floa
 // in the WaveformWidgetRenderer itself. Doing it here is cleaner.
 void allshader::WaveformRenderMark::updatePlayPosMarkTexture() {
     const float imgHeight = m_waveformRenderer->getBreadth();
-    const float imgWidth = 11.f;
+    const float imgWidth = 12.f;
 
     if (imgHeight == 0.0f) {
         return;
     }
 
     const float devicePixelRatio = m_waveformRenderer->getDevicePixelRatio();
-    const float lineX = 5.5f;
+    const float lineX = imgWidth / 2.f;
 
-    QImage image(static_cast<int>(imgWidth * devicePixelRatio),
-            static_cast<int>(imgHeight * devicePixelRatio),
+    QImage image(static_cast<int>(std::lround(imgWidth * devicePixelRatio)),
+            static_cast<int>(std::lround(imgHeight * devicePixelRatio)),
             QImage::Format_ARGB32_Premultiplied);
     VERIFY_OR_DEBUG_ASSERT(!image.isNull()) {
         return;
@@ -411,41 +413,35 @@ void allshader::WaveformRenderMark::updatePlayPosMarkTexture() {
     QPainter painter;
 
     painter.begin(&image);
-    painter.setRenderHint(QPainter::Antialiasing);
-
     painter.setWorldMatrixEnabled(false);
 
     const QColor fgColor{m_waveformRenderer->getWaveformSignalColors()->getPlayPosColor()};
     const QColor bgColor{m_waveformRenderer->getWaveformSignalColors()->getBgColor()};
 
-    // draw dim outlines to increase playpos/waveform contrast
-    painter.setPen(bgColor);
-    painter.setOpacity(0.5);
-    // lines next to playpos
-    // Note: don't draw lines where they would overlap the triangles,
-    // otherwise both translucent strokes add up to a darker tone.
-    painter.drawLine(QLineF(lineX + 1.f, 4.f, lineX + 1.f, imgHeight));
-    painter.drawLine(QLineF(lineX - 1.f, 4.f, lineX - 1.f, imgHeight));
+    // Crisp 2px Rekordbox center playhead line framed by 1px dark contrast halo
+    // so it stays unmistakably readable across both stacked decks over bright
+    // waveform peaks and Beat-1 bar dividers at both 1x and 2x HiDPI Retina.
+    painter.setRenderHint(QPainter::Antialiasing, false);
+    painter.setOpacity(0.65);
+    painter.fillRect(QRectF(lineX - 2.f, 0.f, 1.f, imgHeight), bgColor);
+    painter.fillRect(QRectF(lineX + 1.f, 0.f, 1.f, imgHeight), bgColor);
+    painter.setOpacity(1.0);
+    painter.fillRect(QRectF(lineX - 1.f, 0.f, 2.f, imgHeight), fgColor);
 
-    // triangle at top edge
-    // Increase line/waveform contrast
+    // Subtle top edge pointer triangle with dark contrast backing
+    painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setOpacity(0.8);
     {
-        QPointF baseL = QPointF(lineX - 5.f, 0.f);
-        QPointF baseR = QPointF(lineX + 5.f, 0.f);
-        QPointF tip = QPointF(lineX, 5.f);
+        QPointF baseL = QPointF(lineX - 5.5f, 0.f);
+        QPointF baseR = QPointF(lineX + 5.5f, 0.f);
+        QPointF tip = QPointF(lineX, 5.5f);
         drawTriangle(&painter, bgColor, baseL, baseR, tip);
     }
-    // draw colored play position indicators
-    painter.setPen(fgColor);
     painter.setOpacity(1.0);
-    // play position line
-    painter.drawLine(QLineF(lineX, 0.f, lineX, imgHeight));
-    // triangle at top edge
     {
-        QPointF baseL = QPointF(lineX - 4.f, 0.f);
-        QPointF baseR = QPointF(lineX + 4.f, 0.f);
-        QPointF tip = QPointF(lineX, 4.f);
+        QPointF baseL = QPointF(lineX - 4.5f, 0.f);
+        QPointF baseR = QPointF(lineX + 4.5f, 0.f);
+        QPointF tip = QPointF(lineX, 4.5f);
         drawTriangle(&painter, fgColor, baseL, baseR, tip);
     }
     painter.end();

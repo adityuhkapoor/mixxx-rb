@@ -3,6 +3,7 @@
 #include <portaudio.h>
 
 #include <QLibrary>
+#include <QRegularExpression>
 #include <QThread>
 #include <QtGlobal>
 #include <cstring> // for memcpy and strcmp
@@ -31,6 +32,19 @@ typedef PaError (*SetJackClientName)(const char *name);
 
 namespace {
 
+const ConfigKey kRbAutoAudioKey(QStringLiteral("[RB]"), QStringLiteral("AutoAudio"));
+// rekordbox "PC speaker" mode: main mix on the computer's speakers, headphones
+// (cue) on the controller. Mirrors rekordbox's PCSpeakerSelected / MasterOutMode.
+const ConfigKey kRbMainOnComputerKey(QStringLiteral("[RB]"), QStringLiteral("MainOnComputerSpeakers"));
+
+bool isDjControllerAudioName(const QString& name) {
+    static const QRegularExpression kPattern(
+            QStringLiteral("\\b(DDJ|XDJ|DJM|CDJ)-"),
+            QRegularExpression::CaseInsensitiveOption);
+    return kPattern.match(name).hasMatch();
+}
+
+
 const QString kAppGroup = QStringLiteral("[App]");
 
 #define CPU_OVERLOAD_DURATION 500 // in ms
@@ -51,6 +65,7 @@ SoundManager::SoundManager(UserSettingsPointer pConfig,
         : m_pEngineMixer(pEngineMixer),
           m_pConfig(pConfig),
           m_paInitialized(false),
+          m_hasSetupDevices(false),
           m_config(this),
           m_pErrorDevice(nullptr),
           m_underflowHappened(0),
@@ -80,6 +95,9 @@ SoundManager::SoundManager(UserSettingsPointer pConfig,
         m_config.loadDefaults(this, SoundManagerConfig::ALL);
     }
     checkConfig();
+    if (applyRbAutoAudio()) {
+        checkConfig();
+    }
     // Don't write config to disk, yet -- it may be reset to defaults in case
     // previously configured devices were not found.
     // Write new config after MixxxMainWindow::noOutputDlg where the user has
@@ -322,6 +340,10 @@ void SoundManager::queryDevicesMixxx() {
 }
 
 SoundDeviceStatus SoundManager::setupDevices() {
+    // From now on the hotplug handler may re-open devices. It must not run
+    // before the initial setup, when players have not registered their IO yet.
+    m_hasSetupDevices = true;
+
     // NOTE(rryan): Big warning: This function is concurrent with calls to
     // pushBuffer and onDeviceOutputCallback until closeDevices() below.
 
@@ -517,6 +539,299 @@ closeAndError:
     return status;
 }
 
+void SoundManager::relinkConfigDevicesToCurrentHardware() {
+    QHash<QString, QList<SoundDeviceId>> currentIdsByName;
+    QSet<SoundDeviceId> currentIds;
+    for (const auto& pDevice : std::as_const(m_devices)) {
+        const SoundDeviceId id = pDevice->getDeviceId();
+        currentIds.insert(id);
+        currentIdsByName[id.name].append(id);
+    }
+
+    const auto resolveDeviceId = [&](const SoundDeviceId& configuredId) {
+        if (currentIds.contains(configuredId)) {
+            return configuredId;
+        }
+        const QList<SoundDeviceId> candidates = currentIdsByName.value(configuredId.name);
+        for (const SoundDeviceId& candidate : candidates) {
+            if (!configuredId.alsaHwDevice.isEmpty() &&
+                    configuredId.alsaHwDevice == candidate.alsaHwDevice) {
+                return candidate;
+            }
+        }
+        if (candidates.size() == 1) {
+            // PortAudio indices are not stable across re-enumeration. A unique
+            // name match is the reliable identifier on macOS.
+            return candidates.first();
+        }
+        return configuredId;
+    };
+
+    const auto outputs = m_config.getOutputs();
+    const auto inputs = m_config.getInputs();
+    bool needsRelink = false;
+    for (auto it = outputs.constBegin(); it != outputs.constEnd(); ++it) {
+        if (resolveDeviceId(it.key()) != it.key()) {
+            needsRelink = true;
+            break;
+        }
+    }
+    if (!needsRelink) {
+        for (auto it = inputs.constBegin(); it != inputs.constEnd(); ++it) {
+            if (resolveDeviceId(it.key()) != it.key()) {
+                needsRelink = true;
+                break;
+            }
+        }
+    }
+    if (!needsRelink) {
+        return;
+    }
+
+    m_config.clearOutputs();
+    m_config.clearInputs();
+    for (auto it = outputs.constBegin(); it != outputs.constEnd(); ++it) {
+        m_config.addOutput(resolveDeviceId(it.key()), it.value());
+    }
+    for (auto it = inputs.constBegin(); it != inputs.constEnd(); ++it) {
+        m_config.addInput(resolveDeviceId(it.key()), it.value());
+    }
+}
+
+void SoundManager::setRbAutoAudioFlag(bool enabled) {
+    const int value = enabled ? 1 : 0;
+    if (m_pConfig->getValue<int>(kRbAutoAudioKey, -1) == value) {
+        return;
+    }
+    m_pConfig->setValue(kRbAutoAudioKey, value);
+    // Persist now: the device list is written at startup, so the flag must
+    // be on disk too or the next launch treats the config as hand-picked.
+    m_pConfig->save();
+}
+
+bool SoundManager::rbAutoAudioEligible() const {
+    if (m_pConfig->getValue<int>(kRbAutoAudioKey, 0) == 1) {
+        return true;
+    }
+    const auto outputs = m_config.getOutputs();
+    for (auto it = outputs.constBegin(); it != outputs.constEnd(); ++it) {
+        if (it.key().name != kNetworkDeviceInternalName) {
+            return false;
+        }
+    }
+    return m_config.getInputs().isEmpty();
+}
+
+bool SoundManager::rbConfigUsesDjController() const {
+    const auto outputs = m_config.getOutputs();
+    for (auto it = outputs.constBegin(); it != outputs.constEnd(); ++it) {
+        if (isDjControllerAudioName(it.key().name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SoundManager::applyRbAutoAudio() {
+    if (!rbAutoAudioEligible()) {
+        return false;
+    }
+
+    SoundDevicePointer pController;
+    SoundDevicePointer pSpeakers;
+    SoundDevicePointer pFirst;
+    const QList<SoundDevicePointer> outputDevices =
+            getDeviceList(m_config.getAPI(), true, false);
+    for (const auto& pDevice : outputDevices) {
+        const QString& name = pDevice->getDeviceId().name;
+        if (name == kNetworkDeviceInternalName ||
+                pDevice->getNumOutputChannels() < 2) {
+            continue;
+        }
+        if (isDjControllerAudioName(name)) {
+            if (!pController) {
+                pController = pDevice;
+            }
+            continue;
+        }
+        if (name.contains(QStringLiteral("Aggregate"), Qt::CaseInsensitive)) {
+            continue;
+        }
+        if (!pSpeakers && name.contains(QStringLiteral("Speakers"), Qt::CaseInsensitive)) {
+            pSpeakers = pDevice;
+        }
+        if (!pFirst) {
+            pFirst = pDevice;
+        }
+    }
+    SoundDevicePointer pComputer = pSpeakers ? pSpeakers : pFirst;
+    const bool mainOnComputer =
+            m_pConfig->getValue<int>(kRbMainOnComputerKey, 0) == 1 && pComputer;
+    SoundDevicePointer pTarget = pController ? pController : pComputer;
+    if (!pTarget) {
+        return false;
+    }
+
+    QMultiHash<SoundDeviceId, AudioOutput> wanted;
+    if (pController && mainOnComputer) {
+        // Main on the computer speakers, cue/headphones on the controller.
+        wanted.insert(pComputer->getDeviceId(),
+                AudioOutput(AudioPathType::Main, 0, mixxx::audio::ChannelCount::stereo(), 0));
+        if (pController->getNumOutputChannels() >= 4) {
+            wanted.insert(pController->getDeviceId(),
+                    AudioOutput(AudioPathType::Headphones,
+                            2,
+                            mixxx::audio::ChannelCount::stereo(),
+                            0));
+        }
+    } else {
+        wanted.insert(pTarget->getDeviceId(),
+                AudioOutput(AudioPathType::Main, 0, mixxx::audio::ChannelCount::stereo(), 0));
+        if (pController && pTarget->getNumOutputChannels() >= 4) {
+            // DDJ-400 / FLX4 style units: 1-2 main, 3-4 headphones.
+            wanted.insert(pTarget->getDeviceId(),
+                    AudioOutput(AudioPathType::Headphones,
+                            2,
+                            mixxx::audio::ChannelCount::stereo(),
+                            0));
+        }
+    }
+    const SoundDeviceId targetId = pTarget->getDeviceId();
+
+    // Keep any network (broadcast/record) outputs untouched.
+    const auto current = m_config.getOutputs();
+    QMultiHash<SoundDeviceId, AudioOutput> currentReal;
+    QList<QPair<SoundDeviceId, AudioOutput>> networkOutputs;
+    for (auto it = current.constBegin(); it != current.constEnd(); ++it) {
+        if (it.key().name == kNetworkDeviceInternalName) {
+            networkOutputs.append(qMakePair(it.key(), it.value()));
+        } else {
+            currentReal.insert(it.key(), it.value());
+        }
+    }
+    setRbAutoAudioFlag(true);
+    if (currentReal == wanted) {
+        return false;
+    }
+
+    m_config.clearOutputs();
+    for (auto it = wanted.constBegin(); it != wanted.constEnd(); ++it) {
+        m_config.addOutput(it.key(), it.value());
+    }
+    for (const auto& output : std::as_const(networkOutputs)) {
+        m_config.addOutput(output.first, output.second);
+    }
+    for (auto it = wanted.constBegin(); it != wanted.constEnd(); ++it) {
+        qInfo() << "RB autoaudio:" << AudioPath::getStringFromType(it.value().getType()) << "->" << it.key().name
+                << "channel" << it.value().getChannelGroup().getChannelBase() + 1;
+    }
+    return true;
+}
+
+void SoundManager::slotHotplugDevicesChanged(const QStringList& removedAudioDeviceNames) {
+    if (!m_hasSetupDevices) {
+        // The initial setupDevices() call has not happened yet. Do not touch
+        // the engine, decks or input registrations from here.
+        return;
+    }
+
+    if (rbAutoAudioEligible() && !rbConfigUsesDjController()) {
+        // Auto mode on speakers (or nothing): a controller may have just been
+        // plugged in. Re-enumerate and route to it, like rekordbox does.
+        clearAndQueryDevices();
+        relinkConfigDevicesToCurrentHardware();
+        const bool changed = applyRbAutoAudio();
+        if (changed) {
+            checkConfig();
+        }
+        const SoundDeviceStatus status = setupDevices();
+        if (status == SoundDeviceStatus::Ok) {
+            if (changed) {
+                m_config.writeToDisk();
+            }
+            qInfo() << "RB autoaudio: sound devices reopened after hotplug";
+        } else {
+            qWarning() << "RB autoaudio: failed to reopen sound devices:"
+                       << getLastErrorMessage(status);
+        }
+        return;
+    }
+
+    const QSet<SoundDeviceId> configuredDeviceIds = m_config.getDevices();
+    QSet<QString> configuredDeviceNames;
+    for (const SoundDeviceId& id : configuredDeviceIds) {
+        configuredDeviceNames.insert(id.name);
+    }
+    if (configuredDeviceNames.isEmpty()) {
+        return;
+    }
+
+    QSet<QString> availableDeviceNames;
+    for (const auto& pDevice : std::as_const(m_devices)) {
+        availableDeviceNames.insert(pDevice->getDeviceId().name);
+    }
+
+    const bool configuredDeviceMissing =
+            !(configuredDeviceNames - availableDeviceNames).isEmpty();
+
+    QSet<QString> removedNames;
+    for (const QString& name : removedAudioDeviceNames) {
+        removedNames.insert(name);
+    }
+    bool configuredDeviceRemoved = false;
+    for (const QString& name : std::as_const(configuredDeviceNames)) {
+        if (removedNames.contains(name)) {
+            configuredDeviceRemoved = true;
+            break;
+        }
+    }
+
+    const auto soundStatus = static_cast<int>(m_pControlObjectSoundStatusCO->get());
+    const bool soundStatusNotConnected = soundStatus != SOUNDMANAGER_CONNECTED;
+
+    if (!configuredDeviceMissing && !configuredDeviceRemoved && !soundStatusNotConnected) {
+        // Unrelated device (e.g. AirPods). Do not touch the configured device.
+        qDebug() << "RB hotplug: unrelated sound device change, keeping devices open";
+        return;
+    }
+
+    // Close the dead streams, re-initialise PortAudio and enumerate again.
+    clearAndQueryDevices();
+
+    // PortAudio indices can change during re-enumeration. Update the config
+    // keys before setupDevices() compares them with the hardware.
+    relinkConfigDevicesToCurrentHardware();
+
+    QSet<QString> availableAfter;
+    for (const auto& pDevice : std::as_const(m_devices)) {
+        availableAfter.insert(pDevice->getDeviceId().name);
+    }
+    if (!(configuredDeviceNames - availableAfter).isEmpty()) {
+        if (rbAutoAudioEligible() && applyRbAutoAudio()) {
+            // Auto mode: e.g. the DDJ was unplugged while the main mix plays on
+            // the computer speakers. Keep the music going on what is left;
+            // the controller is re-added when it comes back.
+            checkConfig();
+            const SoundDeviceStatus status = setupDevices();
+            qInfo() << "RB autoaudio: controller gone, continuing on remaining devices:"
+                    << (status == SoundDeviceStatus::Ok ? QStringLiteral("ok")
+                                                         : getLastErrorMessage(status));
+            return;
+        }
+        // Keep waiting. Do not fall back to another device.
+        qDebug() << "RB hotplug: configured sound device still missing, waiting";
+        return;
+    }
+
+    const SoundDeviceStatus status = setupDevices();
+    if (status == SoundDeviceStatus::Ok) {
+        qInfo() << "RB hotplug: reopened sound devices";
+    } else {
+        qWarning() << "RB hotplug: failed to reopen sound devices:"
+                   << getLastErrorMessage(status);
+    }
+}
+
 SoundDevicePointer SoundManager::getErrorDevice() const {
     return m_pErrorDevice;
 }
@@ -555,6 +870,11 @@ SoundManagerConfig SoundManager::getConfig() const {
 
 SoundDeviceStatus SoundManager::setConfig(const SoundManagerConfig& config) {
     SoundDeviceStatus status = SoundDeviceStatus::Ok;
+    if (m_config.getOutputs() != config.getOutputs() ||
+            m_config.getInputs() != config.getInputs()) {
+        // The user picked devices by hand in Sound Hardware preferences.
+        setRbAutoAudioFlag(false);
+    }
     m_config = config;
     checkConfig();
 

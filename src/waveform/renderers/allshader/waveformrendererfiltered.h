@@ -22,7 +22,7 @@ class allshader::WaveformRendererFiltered final : public allshader::WaveformRend
   private:
     const bool m_bRgbStacked;
     mixxx::UnicolorShader m_shader;
-    VertexData m_vertices[4];
+    VertexData m_vertices[5]; // low, mid, high, axis, rekordbox low/mid overlap
 
     DISALLOW_COPY_AND_ASSIGN(WaveformRendererFiltered);
 };

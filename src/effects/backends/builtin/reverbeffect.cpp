@@ -2,6 +2,7 @@
 
 #include "effects/backends/effectmanifest.h"
 #include "engine/effects/engineeffectparameter.h"
+#include "util/math.h"
 #include "util/sample.h"
 
 // static
@@ -64,7 +65,7 @@ EffectManifestPointer ReverbEffect::getManifest() {
     send->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
     send->setDefaultLinkType(EffectManifestParameter::LinkType::Linked);
     send->setDefaultLinkInversion(EffectManifestParameter::LinkInversion::NotInverted);
-    send->setRange(0, 0, 1);
+    send->setRange(0.0, db2ratio(-3.0), 1.0);
 
     return pManifest;
 }

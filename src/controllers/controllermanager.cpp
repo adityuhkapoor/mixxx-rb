@@ -2,12 +2,15 @@
 
 #include <QSet>
 #include <QThread>
+#include <QTimer>
 
 #include "controllers/controller.h"
 #include "controllers/controllerlearningeventfilter.h"
 #include "controllers/controllermappinginfoenumerator.h"
 #include "controllers/defs_controllers.h"
+#include "engine/cdjjogcontroller.h"
 #include "moc_controllermanager.cpp"
+#include "preferences/dialog/dlgpreferences.h"
 #include "util/cmdlineargs.h"
 #include "util/compatibility/qmutex.h"
 #include "util/duration.h"
@@ -68,6 +71,37 @@ QFileInfo findMappingFile(const QString& pathOrFilename, const QStringList& path
 // kept for backwards compatibility.
 const QString kSettingsGroup = QLatin1String("[ControllerPreset]");
 
+/// Normalize controller and audio-device names so "DDJ-400 Audio Out" can be
+/// matched against the controller name "DDJ-400". Used only to decide whether
+/// an audio device change could also have affected a MIDI controller.
+QString normalizeControllerName(QString name) {
+    name = name.trimmed().toCaseFolded();
+    name.replace('_', ' ');
+
+    static const QStringList kPortSuffixes = {
+            QStringLiteral(" audio out"),
+            QStringLiteral(" audio in"),
+            QStringLiteral(" audio"),
+            QStringLiteral(" midi out"),
+            QStringLiteral(" midi in"),
+            QStringLiteral(" midi"),
+            QStringLiteral(" output"),
+            QStringLiteral(" input"),
+    };
+    bool stripped = true;
+    while (stripped) {
+        stripped = false;
+        for (const QString& suffix : kPortSuffixes) {
+            if (name.endsWith(suffix)) {
+                name.chop(suffix.size());
+                name = name.trimmed();
+                stripped = true;
+            }
+        }
+    }
+    return name.simplified();
+}
+
 } // anonymous namespace
 
 QString firstAvailableFilename(QSet<QString>& filenames,
@@ -82,7 +116,7 @@ QString firstAvailableFilename(QSet<QString>& filenames,
     return filename;
 }
 
-bool controllerCompare(Controller *a,Controller *b) {
+bool controllerCompare(Controller* a, Controller* b) {
     return a->getName() < b->getName();
 }
 
@@ -94,6 +128,8 @@ ControllerManager::ControllerManager(UserSettingsPointer pConfig)
           // its own event loop.
           m_pControllerLearningEventFilter(new ControllerLearningEventFilter()),
           m_pollTimer(this),
+          m_hotplugRetryTimer(this),
+          m_hotplugRescanPending(false),
           m_skipPoll(false) {
     qRegisterMetaType<std::shared_ptr<LegacyControllerMapping>>(
             "std::shared_ptr<LegacyControllerMapping>");
@@ -105,8 +141,18 @@ ControllerManager::ControllerManager(UserSettingsPointer pConfig)
         QDir().mkpath(userMappings);
     }
 
+    m_pollTimer.setTimerType(Qt::PreciseTimer);
     m_pollTimer.setInterval(kPollInterval.toIntegerMillis());
     connect(&m_pollTimer, &QTimer::timeout, this, &ControllerManager::slotPollDevices);
+
+    // If a device change happens while the preferences dialog is open, retry
+    // once it has been closed. The dialog owns controller pointers until then.
+    m_hotplugRetryTimer.setSingleShot(true);
+    m_hotplugRetryTimer.setInterval(1000);
+    connect(&m_hotplugRetryTimer,
+            &QTimer::timeout,
+            this,
+            &ControllerManager::slotHotplugRescan);
 
     m_pThread = new QThread;
     m_pThread->setObjectName("Controller");
@@ -187,9 +233,10 @@ void ControllerManager::slotShutdown() {
 }
 
 void ControllerManager::updateControllerList() {
-    // NOTE: Currently this function is only called on startup. If hotplug is added, changes to the
-    // controller list must be synchronized with dlgprefcontrollers to avoid dangling connections
-    // and possible crashes.
+    // NOTE: This is called on startup and from slotHotplugRescan(). Hotplug
+    // rescanning is skipped while DlgPreferences is visible because
+    // DlgPrefControllers holds pointers to the Controller objects that would
+    // be deleted and recreated here.
     auto locker = lockMutex(&m_mutex);
     if (m_enumerators.isEmpty()) {
         qWarning() << "updateControllerList called but no enumerators have been added!";
@@ -229,7 +276,7 @@ QList<Controller*> ControllerManager::getControllerList(bool bOutputDevices, boo
 
     for (Controller* device : controllers) {
         if ((bOutputDevices == device->isOutputDevice()) ||
-            (bInputDevices == device->isInputDevice())) {
+                (bInputDevices == device->isInputDevice())) {
             filteredDeviceList.push_back(device);
         }
     }
@@ -238,6 +285,52 @@ QList<Controller*> ControllerManager::getControllerList(bool bOutputDevices, boo
 
 QString ControllerManager::getConfiguredMappingFileForDevice(const QString& name) {
     return m_pConfig->getValueString(ConfigKey(kSettingsGroup, sanitizeDeviceName(name)));
+}
+
+void ControllerManager::setHotplugAudioDeviceNames(const QStringList& deviceNames) {
+    const auto locker = lockMutex(&m_mutex);
+    m_hotplugAudioDeviceNames = deviceNames;
+}
+
+QSet<QString> ControllerManager::enabledControllerNames() const {
+    QSet<QString> enabledNames;
+    const QList<ConfigKey> keys =
+            m_pConfig->getKeysWithGroup(QStringLiteral("[Controller]"));
+    for (const ConfigKey& key : keys) {
+        if (!m_pConfig->getValue<int>(ConfigKey(key.group, key.item), 0)) {
+            continue;
+        }
+        if (m_pConfig->getValueString(ConfigKey(kSettingsGroup, key.item)).isEmpty()) {
+            continue;
+        }
+        enabledNames.insert(normalizeControllerName(key.item));
+    }
+    return enabledNames;
+}
+
+bool ControllerManager::hotplugNamesMatchControllers(const QStringList& deviceNames,
+        const QSet<QString>& enabledNames) const {
+    for (const QString& deviceName : deviceNames) {
+        const QString normalizedDevice = normalizeControllerName(deviceName);
+        if (normalizedDevice.isEmpty()) {
+            continue;
+        }
+        for (const QString& enabledName : enabledNames) {
+            if (enabledName.isEmpty()) {
+                continue;
+            }
+            // DDJ-400 Audio Out -> DDJ-400. Also accept vendor-prefixed
+            // CoreAudio names such as "Pioneer DDJ-400 Audio Out".
+            if (normalizedDevice == enabledName ||
+                    (enabledName.size() >= 3 &&
+                            normalizedDevice.contains(enabledName)) ||
+                    (normalizedDevice.size() >= 3 &&
+                            enabledName.contains(normalizedDevice))) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void ControllerManager::slotSetUpDevices() {
@@ -251,6 +344,9 @@ void ControllerManager::slotSetUpDevices() {
         QString name = pController->getName();
 
         if (pController->isOpen()) {
+            for (int deck = 1; deck <= 16; ++deck) {
+                CDJJogController::forDeck(deck)->invalidateSession();
+            }
             pController->close();
         }
 
@@ -304,6 +400,114 @@ void ControllerManager::slotSetUpDevices() {
     }
 
     pollIfAnyControllersOpen();
+    m_lastEnabledControllerNames = enabledControllerNames();
+}
+
+void ControllerManager::slotHotplugRescan() {
+    DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
+
+    if (DlgPreferences::isAnyDialogVisible()) {
+        // DlgPrefControllers keeps raw Controller pointers in its pages. Do
+        // not delete/recreate the controller list under it.
+        m_hotplugRescanPending = true;
+        if (!m_hotplugRetryTimer.isActive()) {
+            m_hotplugRetryTimer.start();
+        }
+        qDebug() << "RB hotplug: controller rescan deferred, preferences dialog is open";
+        return;
+    }
+
+    m_hotplugRetryTimer.stop();
+    m_hotplugRescanPending = false;
+
+    if (m_enumerators.isEmpty()) {
+        return;
+    }
+
+    const QSet<QString> enabledNames = enabledControllerNames();
+    if (enabledNames.isEmpty()) {
+        return;
+    }
+
+    QStringList hotplugDeviceNames;
+    {
+        const auto locker = lockMutex(&m_mutex);
+        hotplugDeviceNames = m_hotplugAudioDeviceNames;
+        m_hotplugAudioDeviceNames.clear();
+    }
+
+    const QList<Controller*> controllersBefore = getControllers();
+    bool anyEnabledControllerOpen = false;
+    for (Controller* pController : controllersBefore) {
+        if (pController->isOpen() &&
+                enabledNames.contains(normalizeControllerName(pController->getName()))) {
+            anyEnabledControllerOpen = true;
+            break;
+        }
+    }
+
+    const bool audioDeviceMatchesController =
+            hotplugNamesMatchControllers(hotplugDeviceNames, enabledNames);
+    const bool enabledSetChanged = enabledNames != m_lastEnabledControllerNames;
+    if (!audioDeviceMatchesController &&
+            !enabledSetChanged &&
+            anyEnabledControllerOpen) {
+        // A purely unrelated audio change (e.g. AirPods connecting). Keep the
+        // MIDI devices open instead of churning mappings.
+        qDebug() << "RB hotplug: unrelated audio device change, keeping controllers open";
+        return;
+    }
+
+    // All PortMidi devices must be closed before Pm_Terminate().
+    for (Controller* pController : controllersBefore) {
+        if (pController->isOpen()) {
+            for (int deck = 1; deck <= 16; ++deck) {
+                CDJJogController::forDeck(deck)->invalidateSession();
+            }
+            pController->close();
+        }
+    }
+
+#ifdef __PORTMIDI__
+    QList<ControllerEnumerator*> enumerators;
+    {
+        const auto locker = lockMutex(&m_mutex);
+        enumerators = m_enumerators;
+    }
+    for (ControllerEnumerator* pEnumerator : enumerators) {
+        if (auto* pPortMidiEnumerator =
+                        qobject_cast<PortMidiEnumerator*>(pEnumerator)) {
+            pPortMidiEnumerator->reinitialize();
+        }
+    }
+#endif
+
+    // Re-enumerates, reloads the configured mappings and opens the devices.
+    slotSetUpDevices();
+
+    bool reopened = false;
+    for (Controller* pController : getControllers()) {
+        if (pController->isOpen() &&
+                enabledNames.contains(normalizeControllerName(pController->getName()))) {
+            qInfo() << "RB hotplug: reopened controller" << pController->getName();
+            reopened = true;
+        }
+    }
+    m_lastEnabledControllerNames = enabledNames;
+
+    // The MIDI port can show up later than the USB audio device. Retry a few
+    // times so a replugged controller never stays dead mid-set.
+    constexpr int kMaxRescanRetries = 8;
+    if (reopened) {
+        m_hotplugRescanRetries = 0;
+    } else if (m_hotplugRescanRetries < kMaxRescanRetries) {
+        ++m_hotplugRescanRetries;
+        qInfo() << "RB hotplug: controller not back yet, retry" << m_hotplugRescanRetries;
+        QTimer::singleShot(1500, this, &ControllerManager::slotHotplugRescan);
+    } else {
+        qWarning() << "RB hotplug: controller did not come back after retries";
+        m_hotplugRescanRetries = 0;
+    }
 }
 
 void ControllerManager::pollIfAnyControllersOpen() {
@@ -361,7 +565,7 @@ void ControllerManager::slotPollDevices() {
     if (m_skipPoll) {
         // skip poll in overload situation
         m_skipPoll = false;
-        //qDebug() << "ControllerManager::pollDevices() skip";
+        // qDebug() << "ControllerManager::pollDevices() skip";
         return;
     }
 
@@ -376,7 +580,7 @@ void ControllerManager::slotPollDevices() {
     if (duration > kPollInterval) {
         m_skipPoll = true;
     }
-    //qDebug() << "ControllerManager::pollDevices()" << duration << start;
+    // qDebug() << "ControllerManager::pollDevices()" << duration << start;
 }
 
 void ControllerManager::openController(Controller* pController) {
@@ -385,6 +589,9 @@ void ControllerManager::openController(Controller* pController) {
         return;
     }
     if (pController->isOpen()) {
+        for (int deck = 1; deck <= 16; ++deck) {
+            CDJJogController::forDeck(deck)->invalidateSession();
+        }
         pController->close();
     }
     int result = pController->open();
@@ -403,6 +610,9 @@ void ControllerManager::closeController(Controller* pController) {
     DEBUG_ASSERT_QOBJECT_THREAD_AFFINITY(this);
     if (!pController) {
         return;
+    }
+    for (int deck = 1; deck <= 16; ++deck) {
+        CDJJogController::forDeck(deck)->invalidateSession();
     }
     pController->close();
     pollIfAnyControllersOpen();
@@ -432,7 +642,6 @@ void ControllerManager::slotApplyMapping(Controller* pController,
     VERIFY_OR_DEBUG_ASSERT(!pMapping->isDirty()) {
         qWarning() << "Mapping is dirty, changes might be lost on restart!";
     }
-
 
     // Save the file path/name in the config so it can be auto-loaded at
     // startup next time

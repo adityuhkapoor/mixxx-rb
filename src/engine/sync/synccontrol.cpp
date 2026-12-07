@@ -603,9 +603,16 @@ void SyncControl::reportPlayerSpeed(double speed, bool scratching) {
 mixxx::Bpm SyncControl::fileBpm() const {
     mixxx::BeatsPointer pBeats = m_pBeats;
     if (pBeats) {
-        return pBeats->getBpmInRange(mixxx::audio::kStartFramePos, frameInfo().trackEndPosition);
+        const mixxx::Bpm bpm = pBeats->getBpmInRange(
+                mixxx::audio::kStartFramePos, frameInfo().trackEndPosition);
+        if (bpm.isValid()) {
+            return bpm;
+        }
+        if (pBeats->hasConstantTempo()) {
+            return pBeats->getBpmAroundPosition(frameInfo().currentPosition, 1);
+        }
     }
-    return {};
+    return getLocalBpm();
 }
 
 mixxx::Bpm SyncControl::getLocalBpm() const {

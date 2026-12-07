@@ -742,6 +742,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/audio/signalinfo.cpp
   src/audio/streaminfo.cpp
   src/audio/types.cpp
+  src/control/aicontrolbridge.cpp
   src/control/control.cpp
   src/control/controlaudiotaperpot.cpp
   src/control/controlbehavior.cpp
@@ -885,6 +886,8 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/engine/channels/enginedeck.cpp
   src/engine/channels/enginemicrophone.cpp
   src/engine/controls/bpmcontrol.cpp
+  src/engine/controls/aiautomixplancontrol.cpp
+  src/engine/controls/aidecklinkcontrol.cpp
   src/engine/controls/clockcontrol.cpp
   src/engine/controls/cuecontrol.cpp
   src/engine/controls/enginecontrol.cpp
@@ -916,6 +919,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/engine/filters/enginefilterlinkwitzriley4.cpp
   src/engine/filters/enginefilterlinkwitzriley8.cpp
   src/engine/filters/enginefiltermoogladder4.cpp
+  src/engine/cdjjogcontroller.cpp
   src/engine/positionscratchcontroller.cpp
   src/engine/readaheadmanager.cpp
   src/engine/sidechain/enginenetworkstream.cpp
@@ -1000,6 +1004,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/library/parserpls.cpp
   src/library/playlisttablemodel.cpp
   src/library/proxytrackmodel.cpp
+  src/library/rbcommandinbox.cpp
   src/library/recording/dlgrecording.cpp
   src/library/recording/dlgrecording.ui
   src/library/recording/recordingfeature.cpp
@@ -1336,6 +1341,9 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/widget/woverview.cpp
   src/widget/wpixmapstore.cpp
   src/widget/wpushbutton.cpp
+  src/widget/aicopilotwidget.cpp
+  src/widget/wphasemeter.cpp
+  src/widget/wjogdisplay.cpp
   src/widget/wraterange.cpp
   src/widget/wstarratingaction.cpp
   src/widget/wrecordingduration.cpp
@@ -1629,6 +1637,8 @@ if(APPLE)
   else()
     target_sources(mixxx-lib PRIVATE
       src/util/darkappearance.mm
+      src/soundio/coreaudiodevicewatcher.cpp
+      src/soundio/coreaudiodevicewatcher.h
     )
 
     option(MACOS_ITUNES_LIBRARY "Native macOS iTunes/Music.app library integration" ON)

@@ -85,6 +85,9 @@ void Tooltips::addStandardTooltips() {
             << tr("Big Spinny/Cover Art")
             << tr("Show a big version of the Spinny or track cover art if enabled.");
 
+    add("jog_display")
+            << tr("Jog display: track progress, platter position, cue point, BPM and tempo");
+
     add("pregain")
             << tr("Gain")
             << tr("Adjusts the pre-fader gain of the track (to avoid clipping).")

@@ -66,3 +66,17 @@ src/mixxx.rc.include
 src/mixxx.res
 src/test/**/*.actual
 res/qrc_mixxx.cc
+
+# Personal Rekordbox fork working artifacts
+/.ccache/
+/backups/
+/preview/
+/skin-work/
+/xdjaz/*.log
+
+# Local opsec / QA screenshots, window captures, scratch notes, and vendor docs
+/tools/rb_skin/.winlist
+/tools/rb_skin/serato_*.png
+/tools/rb_skin/serato_fixtures/
+/tools/option_a_live_executor_wiring.md
+/xdjaz/

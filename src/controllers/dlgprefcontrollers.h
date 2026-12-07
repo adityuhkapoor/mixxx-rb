@@ -31,6 +31,11 @@ class DlgPrefControllers : public DlgPreferencePage, public Ui::DlgPrefControlle
 
   public slots:
     /// Called when the preference dialog (not this page) is shown to the user.
+    void slotShow() override;
+    /// Called when the preference dialog is hidden. Releases all Controller
+    /// pointers so the controller thread may safely hot-plug-rescan.
+    void slotHide() override;
+    /// Called when the preference dialog (not this page) is shown to the user.
     void slotUpdate() override;
     /// Called when the user clicks the global "Apply" button.
     void slotApply() override;

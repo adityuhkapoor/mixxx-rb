@@ -1,6 +1,7 @@
 #include "widget/wwidgetstack.h"
 
 #include <QApplication>
+#include <QScopedValueRollback>
 
 #include "control/controlobject.h"
 #include "moc_wwidgetstack.cpp"
@@ -122,10 +123,13 @@ void WWidgetStack::onPrevControlChanged(double v) {
 }
 
 void WWidgetStack::onCurrentPageChanged(int index) {
-    if (!isVisible()) {
+    if (m_updatingCurrentPage || !isVisible()) {
         return;
     }
     m_currentPageControl.set(static_cast<double>(index));
+    if (m_currentPageControl.getKey() == ConfigKey("[Skin]", "rb_ui_layout")) {
+        ControlObject::set(ConfigKey("[Skin]", "rb_show_beatfx"), index == 0);
+    }
 }
 
 void WWidgetStack::onCurrentPageControlChanged(double v) {
@@ -133,6 +137,10 @@ void WWidgetStack::onCurrentPageControlChanged(double v) {
         return;
     }
     int newIndex = static_cast<int>(v);
+    if (m_currentPageControl.getKey() == ConfigKey("[Skin]", "rb_ui_layout")) {
+        ControlObject::set(ConfigKey("[Skin]", "rb_show_beatfx"), newIndex == 0);
+    }
+    QScopedValueRollback<bool> updating(m_updatingCurrentPage, true);
     slotSetIndex(newIndex);
 }
 
@@ -172,7 +180,7 @@ void WWidgetStack::slotSetIndex(int index) {
     // [Skin],show_maximized_library
     QWidget* prevFocusWidget = QApplication::focusWidget();
     setCurrentIndex(index);
-    if (currentWidget()->isAncestorOf(prevFocusWidget)) {
+    if (currentWidget() && prevFocusWidget && currentWidget()->isAncestorOf(prevFocusWidget)) {
         prevFocusWidget->setFocus();
     }
 }

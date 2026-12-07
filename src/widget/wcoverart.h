@@ -52,6 +52,7 @@ class WCoverArt : public QWidget, public WBaseWidget, public TrackDropTarget {
     void contextMenuEvent(QContextMenuEvent* event) override;
 
     void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     bool event(QEvent* pEvent) override;

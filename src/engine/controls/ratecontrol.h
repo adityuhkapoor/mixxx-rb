@@ -7,6 +7,7 @@
 #include "engine/sync/syncable.h"
 #include "preferences/usersettings.h"
 
+class CDJJogController;
 class BpmControl;
 class Rotary;
 class ControlTTRotary;
@@ -138,6 +139,8 @@ private:
   std::unique_ptr<ControlPushButton> m_pScratch2Enable;
   std::unique_ptr<ControlObject> m_pScratch2Scratching;
 
+  CDJJogController* m_pCDJJog = nullptr;
+  std::unique_ptr<ControlObject> m_pCDJBypass, m_pCDJTouch, m_pCDJActive, m_pCDJVinyl;
   std::unique_ptr<PositionScratchController> m_pScratchController;
 
   std::unique_ptr<ControlObject> m_pJog;

@@ -14,6 +14,11 @@ class DlgDeveloperTools;
 class DlgPreferences;
 class DlgKeywheel;
 class GuiTick;
+class AiCopilotWidget;
+class AiControlBridge;
+class QDockWidget;
+class QFileSystemWatcher;
+class QTimer;
 class LaunchImage;
 class VisualsManager;
 class WMainMenuBar;
@@ -57,6 +62,8 @@ class MixxxMainWindow : public QMainWindow {
 
   public slots:
     void rebootMixxxView();
+    void hotReloadStyleSheet();
+    void hotReloadSkin();
 
     void slotFileLoadSongPlayer(int deck);
     /// show the preferences dialog
@@ -88,6 +95,9 @@ class MixxxMainWindow : public QMainWindow {
 
   private slots:
     void slotTooltipModeChanged(mixxx::preferences::Tooltips tt);
+    void slotHotReloadPollCmd();
+    void slotHotReloadStyleFileChanged(const QString& path);
+    void slotExecutePendingHotReload();
 
   signals:
     void skinLoaded();
@@ -108,6 +118,12 @@ class MixxxMainWindow : public QMainWindow {
     /// Load skin to a QWidget that we set as the central widget.
     bool loadConfiguredSkin();
     void tryParseAndSetDefaultStyleSheet();
+    void setupHotReloadWatcher();
+    void updateHotReloadStyleWatch();
+    void writeHotReloadStatus(const QString& mode,
+            bool ok,
+            qint64 elapsedMs,
+            const QString& detail);
 
     bool confirmExit();
 #ifndef __APPLE__
@@ -124,6 +140,9 @@ class MixxxMainWindow : public QMainWindow {
     std::shared_ptr<mixxx::CoreServices> m_pCoreServices;
 
     QWidget* m_pCentralWidget;
+    QDockWidget* m_pAiCopilotDock = nullptr;
+    AiCopilotWidget* m_pAiCopilotWidget = nullptr;
+    AiControlBridge* m_pAiControlBridge = nullptr;
     LaunchImage* m_pLaunchImage;
 #ifndef __APPLE__
     Qt::WindowStates m_prevState;
@@ -159,4 +178,15 @@ class MixxxMainWindow : public QMainWindow {
     mixxx::preferences::ScreenSaver m_inhibitScreensaver;
 
     QSet<ControlObject*> m_skinCreatedControls;
+
+    enum class HotReloadMode {
+        None,
+        Qss,
+        Skin,
+    };
+    QFileSystemWatcher* m_pHotReloadWatcher = nullptr;
+    QTimer* m_pHotReloadPollTimer = nullptr;
+    QTimer* m_pHotReloadDebounceTimer = nullptr;
+    HotReloadMode m_pendingHotReloadMode = HotReloadMode::None;
+    QString m_watchedStylePath;
 };

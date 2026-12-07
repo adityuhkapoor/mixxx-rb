@@ -17,9 +17,9 @@ class QToolButton;
 class WSearchLineEdit : public QComboBox, public WBaseWidget {
     Q_OBJECT
   public:
-    // Delay for triggering a search while typing
+    // Delay for triggering a search while typing (Rekordbox 7 instant search <= 150ms)
     static constexpr int kMinDebouncingTimeoutMillis = 100;
-    static constexpr int kDefaultDebouncingTimeoutMillis = 300;
+    static constexpr int kDefaultDebouncingTimeoutMillis = 150;
     static constexpr int kMaxDebouncingTimeoutMillis = 9999;
     static constexpr int kSaveTimeoutMillis = 5000;
     static constexpr int kMaxSearchEntries = 50;

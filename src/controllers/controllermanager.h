@@ -1,7 +1,9 @@
 #pragma once
 
 #include <QMutex>
+#include <QSet>
 #include <QSharedPointer>
+#include <QStringList>
 #include <QTimer>
 #include <memory>
 
@@ -42,6 +44,11 @@ class ControllerManager : public QObject {
     /// Prevent other parts of Mixxx from having to manually connect to our slots
     void setUpDevices() { emit requestSetUpDevices(); };
 
+    /// Called from the main thread before queueing slotHotplugRescan(). The
+    /// names are the CoreAudio devices that disappeared during the burst, so
+    /// unrelated audio changes (AirPods and so on) can be ignored.
+    void setHotplugAudioDeviceNames(const QStringList& deviceNames);
+
     static QList<QString> getMappingPaths(UserSettingsPointer pConfig);
 
   signals:
@@ -55,6 +62,9 @@ class ControllerManager : public QObject {
     void slotApplyMapping(Controller* pController,
             std::shared_ptr<LegacyControllerMapping> pMapping,
             bool bEnabled);
+    /// Re-enumerates controllers after a CoreAudio device change. Runs on the
+    /// controller thread. Re-initialises PortMidi after closing all devices.
+    void slotHotplugRescan();
 
   private slots:
     /// Perform initialization that should be delayed until the ControllerManager
@@ -75,15 +85,23 @@ class ControllerManager : public QObject {
     void pollIfAnyControllersOpen();
     void openController(Controller* pController);
     void closeController(Controller* pController);
+    QSet<QString> enabledControllerNames() const;
+    bool hotplugNamesMatchControllers(const QStringList& deviceNames,
+            const QSet<QString>& enabledNames) const;
 
     UserSettingsPointer m_pConfig;
     ControllerLearningEventFilter* m_pControllerLearningEventFilter;
     QTimer m_pollTimer;
+    QTimer m_hotplugRetryTimer;
     mutable QMutex m_mutex;
     QList<ControllerEnumerator*> m_enumerators;
     QList<Controller*> m_controllers;
     QThread* m_pThread;
     QSharedPointer<MappingInfoEnumerator> m_pMainThreadUserMappingEnumerator;
     QSharedPointer<MappingInfoEnumerator> m_pMainThreadSystemMappingEnumerator;
+    QStringList m_hotplugAudioDeviceNames;
+    QSet<QString> m_lastEnabledControllerNames;
+    bool m_hotplugRescanPending;
+    int m_hotplugRescanRetries = 0;
     bool m_skipPoll;
 };

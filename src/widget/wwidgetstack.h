@@ -75,6 +75,7 @@ class WWidgetStack : public QStackedWidget, public WBaseWidget {
     void slotSetIndex(int index);
 
   private:
+    bool m_updatingCurrentPage = false;
     ControlProxy m_nextControl;
     ControlProxy m_prevControl;
     ControlProxy m_currentPageControl;

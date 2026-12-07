@@ -1,5 +1,7 @@
 #include "effects/backends/builtin/linkwitzriley8eqeffect.h"
 
+#include <cmath>
+
 #include "effects/backends/builtin/equalizer_util.h"
 #include "effects/backends/effectmanifest.h"
 #include "effects/defs.h"
@@ -8,8 +10,11 @@
 #include "util/defs.h"
 
 namespace {
-constexpr unsigned int kStartupLoFreq = 246;
-constexpr unsigned int kStartupHiFreq = 2484;
+// Pioneer DJM-450 / Rekordbox 7 Isolator crossover defaults (250 Hz / 2500 Hz).
+constexpr unsigned int kStartupLoFreq = 250;
+constexpr unsigned int kStartupHiFreq = 2500;
+// Pioneer DJM Isolator max boost: +6 dB (2.0x linear gain), -inf dB full kill at 0%.
+constexpr double kIsolatorMaxBoostGain = 2.0;
 } // namespace
 
 // static
@@ -32,7 +37,7 @@ EffectManifestPointer LinkwitzRiley8EQEffect::getManifest() {
             " " + EqualizerUtil::adjustFrequencyShelvesTip());
     pManifest->setIsMixingEQ(true);
 
-    EqualizerUtil::createCommonParameters(pManifest.data(), false);
+    EqualizerUtil::createCommonParameters(pManifest.data(), false, kIsolatorMaxBoostGain);
     return pManifest;
 }
 
@@ -111,11 +116,13 @@ void LinkwitzRiley8EQEffect::processChannel(
         fHigh = static_cast<float>(m_pPotHigh->value());
     }
 
+    const int loFreq = static_cast<int>(std::lround(m_pLoFreqCorner.get()));
+    const int hiFreq = static_cast<int>(std::lround(m_pHiFreqCorner.get()));
     if (pState->m_oldSampleRate != engineParameters.sampleRate() ||
-            (pState->m_loFreq != static_cast<int>(m_pLoFreqCorner.get())) ||
-            (pState->m_hiFreq != static_cast<int>(m_pHiFreqCorner.get()))) {
-        pState->m_loFreq = static_cast<int>(m_pLoFreqCorner.get());
-        pState->m_hiFreq = static_cast<int>(m_pHiFreqCorner.get());
+            pState->m_loFreq != loFreq ||
+            pState->m_hiFreq != hiFreq) {
+        pState->m_loFreq = loFreq;
+        pState->m_hiFreq = hiFreq;
         pState->m_oldSampleRate = engineParameters.sampleRate();
         pState->setFilters(engineParameters.sampleRate(), pState->m_loFreq, pState->m_hiFreq);
     }

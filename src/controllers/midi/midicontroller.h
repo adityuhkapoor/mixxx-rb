@@ -133,6 +133,16 @@ class MidiControllerJSProxy : public ControllerJSProxy {
               m_pMidiController(m_pController) {
     }
 
+    // Hotplug-safe output for mappings: avoid warning spam after disconnect.
+    Q_INVOKABLE bool trySendShortMsg(unsigned char status,
+            unsigned char byte1, unsigned char byte2) {
+        if (!m_pMidiController->isOpen()) {
+            return false;
+        }
+        m_pMidiController->sendShortMsg(status, byte1, byte2);
+        return true;
+    }
+
     Q_INVOKABLE void sendShortMsg(unsigned char status,
             unsigned char byte1,
             unsigned char byte2) {

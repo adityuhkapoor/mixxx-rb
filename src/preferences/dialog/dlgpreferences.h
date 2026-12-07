@@ -5,6 +5,7 @@
 #include <QEvent>
 #include <QRect>
 #include <QStringList>
+#include <atomic>
 #include <memory>
 
 #include "control/controlpushbutton.h"
@@ -61,6 +62,11 @@ class DlgPreferences : public QDialog, public Ui::DlgPreferencesDlg {
     void expandTreeItem(QTreeWidgetItem* pItem);
     void switchToPage(const QString& pageTitle, DlgPreferencePage* pPage);
 
+    /// Thread-safe check for the controller hotplug path. ControllerManager
+    /// runs on its own thread and must not touch controller pointers while a
+    /// preferences page still owns them.
+    static bool isAnyDialogVisible();
+
   public slots:
     void changePage(QTreeWidgetItem* pCurrent, QTreeWidgetItem* pPrevious);
     void showSoundHardwarePage();
@@ -105,4 +111,6 @@ class DlgPreferences : public QDialog, public Ui::DlgPreferencesDlg {
 
     QDir m_iconsPath;
     bool pendingConfigValidOnAllPages();
+    bool m_visibleCounted = false;
+    static inline std::atomic<int> s_visibleCount{0};
 };
